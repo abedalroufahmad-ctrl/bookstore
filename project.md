@@ -294,6 +294,9 @@ CATALOG_MAX_OFFSET_PAGE=200
 | `books:distribute-warehouses` | Spread books across warehouses |
 | `authors:clean-titles` | Normalize author names |
 | `catalog:clear-cache` | Invalidate the catalog cache |
+| `catalog:remigrate-books-from-mongodb` | **api2:** Replace `books` (+ pivots) from live MongoDB; `category_id` targets current MySQL Dewey/Islamic rows (uses `book_category_corrections.php`). Requires `api/vendor` (ext-mongodb). Flags: `--dry-run`, `--skip-truncate`. |
+| `catalog:normalize-categories` | **api2:** After `mongodb_data.sql` import — seeds Dewey + Islamic (291–299), applies `database/data/book_category_corrections.php`, migrates off legacy categories, applies again. Flags: `--dry-run`, `--skip-migrate`, `--skip-legacy-sql`. |
+| `categories:seed-dewey`, `categories:seed-islamic`, `books:apply-category-corrections`, `categories:migrate-books-to-dewey`, `books:repair-category-links` | **api2:** Individual steps used by `catalog:normalize-categories`; use **`books:repair-category-links`** after editing/deleting categories so every book points at the current row id for its Dewey code (`--orphans-only` for invalid FKs only). |
 | `countries:sync-from-network`, `countries:sync-cities-from-dataset` | Refresh countries and cities |
 
 ```bash

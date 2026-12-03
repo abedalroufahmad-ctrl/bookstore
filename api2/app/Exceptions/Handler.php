@@ -5,6 +5,7 @@ namespace App\Exceptions;
 use App\Http\Middleware\SetLocaleFromAcceptLanguage;
 use App\Support\MessageLocalizer;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -33,7 +34,7 @@ class Handler extends ExceptionHandler
      */
     protected function unauthenticated($request, AuthenticationException $exception)
     {
-        if ($request->is('api/*') || $request->expectsJson()) {
+        if ($this->isApiRequest($request)) {
             SetLocaleFromAcceptLanguage::apply($request);
 
             return response()->json([
@@ -48,11 +49,18 @@ class Handler extends ExceptionHandler
 
     public function render($request, Throwable $e)
     {
-        if ($request->is('api/*') || $request->expectsJson()) {
+        if ($this->isApiRequest($request)) {
             return $this->apiResponse($request, $e);
         }
 
         return parent::render($request, $e);
+    }
+
+    private function isApiRequest($request): bool
+    {
+        return $request->is('api/*')
+            || str_contains($request->path(), 'api/')
+            || $request->expectsJson();
     }
 
     private function apiResponse($request, Throwable $e)
@@ -106,6 +114,23 @@ class Handler extends ExceptionHandler
             ], 422);
         }
 
+        if ($e instanceof QueryException && ! config('app.debug')) {
+            $sqlState = $e->errorInfo[0] ?? '';
+            $sqlMessage = $e->errorInfo[2] ?? $e->getMessage();
+            $missingTable = $sqlState === '42S02'
+                || str_contains($sqlMessage, "doesn't exist");
+
+            if ($missingTable) {
+                return response()->json([
+                    'success' => false,
+                    'message' => MessageLocalizer::localize(
+                        'Database tables are missing or incomplete. In phpMyAdmin, import laravel/database/create_tables.sql then mongodb_data.sql into the database named in laravel/.env.'
+                    ),
+                    'data' => (object) [],
+                ], 503);
+            }
+        }
+
         if ($e instanceof HttpException) {
             $msg = $e->getMessage() ?: 'An error occurred.';
             if ($e->getStatusCode() >= 500 && ! config('app.debug')) {
@@ -125,10 +150,21 @@ class Handler extends ExceptionHandler
             $code = 500;
         }
 
+        $data = (object) [];
+        $diagToken = (string) config('app.diagnostic_token');
+        $diagHeader = (string) $request->header('X-Diagnostic');
+        if ($code >= 500 && $diagToken !== '' && hash_equals($diagToken, $diagHeader)) {
+            $data = [
+                'exception' => $e::class,
+                'detail' => $e->getMessage(),
+                'at' => $e->getFile().':'.$e->getLine(),
+            ];
+        }
+
         return response()->json([
             'success' => false,
             'message' => MessageLocalizer::localize($message),
-            'data' => (object) [],
+            'data' => $data,
         ], $code);
     }
 }

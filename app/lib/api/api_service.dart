@@ -129,13 +129,54 @@ class ApiService {
     return ApiResponse(success: false, message: res.message, data: null);
   }
 
-  Future<ApiResponse<PaginatedResult<Category>>> getCategoriesPaginated(int page, {int perPage = _defaultPerPage, String? search}) async {
+  Future<ApiResponse<PaginatedResult<Category>>> getCategoriesPaginated(
+    int page, {
+    int perPage = _defaultPerPage,
+    String? search,
+    bool rootsOnly = false,
+    String? parentId,
+  }) async {
     final params = <String, String>{'page': page.toString(), 'per_page': perPage.toString()};
     if (search != null && search.trim().isNotEmpty) {
       params['search'] = search.trim();
     }
+    if (rootsOnly) {
+      params['roots_only'] = '1';
+    }
+    if (parentId != null && parentId.isNotEmpty) {
+      params['parent_id'] = parentId;
+    }
     final res = await _client.get<dynamic>('/categories', params: params);
     return _parsePaginatedCategories(res);
+  }
+
+  Future<Category?> getCategory(String id) async {
+    final res = await _client.get<dynamic>('/categories/$id');
+    if (res.success && res.data != null) {
+      final d = res.data;
+      if (d is Map<String, dynamic>) {
+        if (d['data'] is Map<String, dynamic>) {
+          return Category.fromJson(d['data'] as Map<String, dynamic>);
+        }
+        return Category.fromJson(d);
+      }
+    }
+    return null;
+  }
+
+  Future<List<Category>> listCategoriesPage({
+    String? parentId,
+    bool rootsOnly = false,
+    int perPage = 100,
+  }) async {
+    final res = await getCategoriesPaginated(
+      1,
+      perPage: perPage,
+      parentId: parentId,
+      rootsOnly: rootsOnly,
+    );
+    if (!res.success || res.data == null) return [];
+    return res.data!.items;
   }
 
   static ApiResponse<PaginatedResult<Category>> _parsePaginatedCategories(ApiResponse<dynamic> res) {

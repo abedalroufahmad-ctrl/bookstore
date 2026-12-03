@@ -222,6 +222,9 @@
   },
   "categories": {
     "title": "Categories",
+    "mainTopicsHint": "Choose a main Dewey class to see its subdivisions.",
+    "otherRoots": "Other top-level categories",
+    "seedDeweyHint": "Run php artisan categories:seed-dewey on the API to enable navigation.",
     "deweyCode": "Dewey: {{code}}",
     "noCategories": "No categories found.",
     "loading": "Loading...",

@@ -108,9 +108,17 @@ class Book {
 
   static String? _fixUrl(String? url) {
     if (url == null || url.isEmpty) return null;
-    if (url.startsWith('http://localhost:8000') || url.startsWith('http://127.0.0.1:8000')) {
+    final parsed = Uri.tryParse(url);
+    if (parsed == null) return url;
+    if (parsed.host == 'localhost' || parsed.host == '127.0.0.1') {
       final base = Uri.parse(apiBaseUrl);
-      return url.replaceFirst('localhost', base.host).replaceFirst('127.0.0.1', base.host);
+      return Uri(
+        scheme: base.scheme,
+        host: base.host,
+        port: base.hasPort ? base.port : null,
+        path: parsed.path,
+        query: parsed.query.isEmpty ? null : parsed.query,
+      ).toString();
     }
     return url;
   }
@@ -217,20 +225,32 @@ class Book {
 
 
 class Category {
-  Category({required this.id, this.deweyCode, this.subjectTitleEn, this.subjectTitleAr});
+  Category({
+    required this.id,
+    this.parentId,
+    this.deweyCode,
+    this.subjectTitleEn,
+    this.subjectTitleAr,
+    this.subjectNumber,
+  });
 
   final String id;
+  final int? parentId;
   final String? deweyCode;
   final String? subjectTitleEn;
   final String? subjectTitleAr;
+  final String? subjectNumber;
 
   factory Category.fromJson(Map<String, dynamic> json) {
     final id = json['_id'] ?? json['id'] ?? '';
+    final parentRaw = json['parent_id'];
     return Category(
       id: id.toString(),
+      parentId: parentRaw == null ? null : int.tryParse(parentRaw.toString()),
       deweyCode: json['dewey_code'],
       subjectTitleEn: json['subject_title_en'],
       subjectTitleAr: json['subject_title_ar'],
+      subjectNumber: json['subject_number']?.toString(),
     );
   }
 }

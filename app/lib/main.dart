@@ -17,6 +17,7 @@ import 'screens/author_books_screen.dart';
 import 'screens/author_list_screen.dart';
 import 'screens/category_books_screen.dart';
 import 'screens/category_list_screen.dart';
+import 'screens/category_subcategories_screen.dart';
 import 'screens/warehouse_books_screen.dart';
 import 'screens/warehouse_list_screen.dart';
 import 'screens/publisher_books_screen.dart';
@@ -92,6 +93,10 @@ class BookStoreApp extends StatelessWidget {
               '/orders': (context) => const OrdersScreen(),
               '/authors': (context) => const AuthorListScreen(),
               '/categories': (context) => const CategoryListScreen(),
+              '/category-parent': (context) {
+                final parentId = ModalRoute.of(context)!.settings.arguments as String;
+                return CategorySubcategoriesScreen(parentId: parentId);
+              },
               '/warehouses': (context) => const WarehouseListScreen(),
               '/publishers': (context) => const PublisherListScreen(),
               '/admin': (context) => const AdminDashboardScreen(),

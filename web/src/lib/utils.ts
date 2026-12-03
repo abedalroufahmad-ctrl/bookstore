@@ -88,18 +88,25 @@ export function hasCover(book: { cover_image?: string; cover_image_thumb?: strin
  * Converts full URLs with localhost/127.0.0.1 to relative paths so they go through
  * the Vite proxy and load correctly from any device on the LAN.
  */
+function sitePath(pathname: string): string {
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+  const path = pathname.startsWith('/') ? pathname : `/${pathname}`
+  if (!base || path === base || path.startsWith(`${base}/`)) return path
+  return `${base}${path}`
+}
+
 export function resolveCoverUrl(path: string | undefined, apiBase?: string): string {
   if (!path) return ''
   if (path.startsWith('http://') || path.startsWith('https://')) {
     try {
       const url = new URL(path)
       const pageOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-      // Use relative path when API origin differs from page (e.g. localhost:8000 vs :5173, or different host)
+      // Use a site path when the API origin differs from the page (localhost:8000 vs :5173, or a subdirectory deploy).
       if (pageOrigin && url.origin !== pageOrigin) {
-        return url.pathname
+        return sitePath(url.pathname)
       }
       if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-        return url.pathname
+        return sitePath(url.pathname)
       }
       return path
     } catch {
@@ -109,7 +116,7 @@ export function resolveCoverUrl(path: string | undefined, apiBase?: string): str
   const base = apiBase || import.meta.env.VITE_API_URL || '/api/v1'
   const baseWithoutApi = base.replace(/\/api\/v1$/, '')
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  return baseWithoutApi ? `${baseWithoutApi}${normalizedPath}` : normalizedPath
+  return baseWithoutApi ? `${baseWithoutApi}${normalizedPath}` : sitePath(normalizedPath)
 }
 
 export type PublisherRef = { _id?: string; id?: string; name?: string }

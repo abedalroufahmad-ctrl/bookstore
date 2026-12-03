@@ -334,9 +334,9 @@ export const admin = {
   categories: {
     list: (params?: Record<string, string | number>) =>
       api.get<ApiResponse<PaginatedResponse<Category>>>('/admin/categories', { params }),
-    create: (data: { dewey_code: string; subject_title_en: string; subject_title_ar?: string; subject_number?: string }) =>
+    create: (data: { dewey_code: string; subject_title_en: string; subject_title_ar?: string; subject_number?: string; parent_id?: number | null }) =>
       api.post<ApiResponse<Category>>('/admin/categories', data),
-    update: (id: string, data: { dewey_code?: string; subject_title_en?: string; subject_title_ar?: string; subject_number?: string }) =>
+    update: (id: string, data: { dewey_code?: string; subject_title_en?: string; subject_title_ar?: string; subject_number?: string; parent_id?: number | null }) =>
       api.put<ApiResponse<Category>>(`/admin/categories/${id}`, data),
     delete: (id: string) => api.delete<ApiResponse<null>>(`/admin/categories/${id}`),
   },
@@ -576,10 +576,14 @@ export interface BookFormData {
 
 export interface Category {
   _id: string
+  id?: number | string
+  parent_id?: number | null
   dewey_code: string
   subject_title_en: string
   subject_title_ar?: string
+  subject_number?: string | null
   books_count?: number
+  parent?: Category | null
 }
 
 export interface Publisher {

@@ -80,6 +80,7 @@ return new class extends Migration
 
         Schema::create('categories', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('parent_id')->nullable()->constrained('categories')->nullOnDelete();
             $table->string('dewey_code')->nullable()->index();
             $table->string('subject_title_en')->nullable();
             $table->string('subject_title_ar')->nullable();

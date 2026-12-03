@@ -2,7 +2,7 @@ import 'dart:io' show Platform;
 
 /// API base URL for native platforms, configured at build time:
 ///
-///   flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1
+///   flutter build apk --dart-define=API_BASE_URL=https://bookstore.tabibsyria.com/index.php/api/v1
 ///
 /// For local development pass the host instead (HTTP is only allowed in debug builds):
 ///   Physical device (same Wi‑Fi):  flutter run --dart-define=API_HOST=192.168.x.x

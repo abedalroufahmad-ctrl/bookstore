@@ -86,7 +86,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $email = mb_strtolower(trim((string) $request->input('email')));
+            $email = trim((string) $request->input('email'));
+            $email = function_exists('mb_strtolower') ? mb_strtolower($email) : strtolower($email);
 
             return [
                 Limit::perMinute(config('rate_limits.login_per_minute'))->by('login:'.$email.'|'.$request->ip()),

@@ -222,6 +222,9 @@
   },
   "categories": {
     "title": "التصنيفات",
+    "mainTopicsHint": "اختر التصنيف الرئيسي لعرض الفروع الفرعية.",
+    "otherRoots": "تصنيفات أخرى بلا أب",
+    "seedDeweyHint": "شغّل php artisan categories:seed-dewey على الخادم لتفعيل التصفح.",
     "deweyCode": "ديوي: {{code}}",
     "noCategories": "لا توجد تصنيفات.",
     "loading": "جاري التحميل...",

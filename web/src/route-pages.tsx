@@ -93,6 +93,9 @@ export const AuthorBooks = lazy(() =>
 export const CategoryList = lazy(() =>
   import('./pages/CategoryList').then((m) => ({ default: m.CategoryList })),
 )
+export const CategorySubcategories = lazy(() =>
+  import('./pages/CategorySubcategories').then((m) => ({ default: m.CategorySubcategories })),
+)
 export const CategoryBooks = lazy(() =>
   import('./pages/CategoryBooks').then((m) => ({ default: m.CategoryBooks })),
 )

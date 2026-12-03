@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS `authors` (
 
 CREATE TABLE IF NOT EXISTS `categories` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `parent_id` bigint unsigned DEFAULT NULL,
   `dewey_code` varchar(255) DEFAULT NULL,
   `subject_title_en` varchar(255) DEFAULT NULL,
   `subject_title_ar` varchar(255) DEFAULT NULL,
@@ -111,7 +112,9 @@ CREATE TABLE IF NOT EXISTS `categories` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `categories_dewey_code_index` (`dewey_code`)
+  KEY `categories_parent_id_index` (`parent_id`),
+  KEY `categories_dewey_code_index` (`dewey_code`),
+  CONSTRAINT `categories_parent_id_foreign` FOREIGN KEY (`parent_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `books` (

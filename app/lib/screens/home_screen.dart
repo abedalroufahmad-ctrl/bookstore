@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../api/api_client.dart';
 import '../api/api_service.dart';
 import '../models/book.dart';
+import '../data/dewey_classification_schedule.dart';
 import '../widgets/book_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -131,18 +132,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final viewportFraction = (220.0 / screenWidth).clamp(0.15, 0.85);
 
-    final mainTopics = [
-      {'code': '000', 'name': localeCode == 'ar' ? 'المعلومات، الحواسيب، الأعمال العامة' : 'Information, Computers, Public Business', 'icon': '💻'},
-      {'code': '100', 'name': localeCode == 'ar' ? 'الفلسفة، علم النفس، الأفكار' : 'Philosophy, Psychology, Ideas', 'icon': '🧠'},
-      {'code': '200', 'name': localeCode == 'ar' ? 'الدين' : 'Religion', 'icon': '🕌'},
-      {'code': '300', 'name': localeCode == 'ar' ? 'العلوم الاجتماعية، المجتمع' : 'Social Sciences, Society', 'icon': '🌍'},
-      {'code': '400', 'name': localeCode == 'ar' ? 'اللغة' : 'Language', 'icon': '🗣️'},
-      {'code': '500', 'name': localeCode == 'ar' ? 'العلوم الطبيعية، الرياضيات' : 'Natural Sciences, Mathematics', 'icon': '🔬'},
-      {'code': '600', 'name': localeCode == 'ar' ? 'التكنولوجيا، العلوم التطبيقية' : 'Technology, Applied Sciences', 'icon': '⚙️'},
-      {'code': '700', 'name': localeCode == 'ar' ? 'الفنون، الترفيه، الرياضة' : 'Arts, Entertainment, Sports', 'icon': '🎨'},
-      {'code': '800', 'name': localeCode == 'ar' ? 'الأدب' : 'Literature', 'icon': '📖'},
-      {'code': '900', 'name': localeCode == 'ar' ? 'التاريخ، الجغرافيا' : 'History, Geography', 'icon': '🗺️'},
-    ];
+    final mainTopics = deweyTopicsForBrowse(localeCode)
+        .where((t) => t['code'] != 'Other')
+        .map(
+          (t) => {
+            'code': t['code'],
+            'name': t['name'],
+            'icon': t['icon'] ?? '📚',
+          },
+        )
+        .toList();
 
     return ColoredBox(
       color: theme.scaffoldBackgroundColor,
