@@ -1,0 +1,4 @@
+# Copy to laravel-path.txt if the API app is not beside or above public_html.
+# One line: absolute path to the laravel folder on the server.
+# Example:
+# /home/USERNAME/laravel

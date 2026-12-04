@@ -64,6 +64,9 @@ app/devtools_options.yaml
 # MongoDB export includes password hashes
 /api2/database/mongodb_data.sql
 
+# cPanel deploy credentials (SSH paths)
+/deploy/cpanel/deploy.env
+
 # cPanel upload package (vendor, covers, local .env)
 /online/
 

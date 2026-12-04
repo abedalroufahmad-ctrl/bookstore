@@ -87,6 +87,16 @@ class Handler extends ExceptionHandler
         }
 
         if ($e instanceof JWTException) {
+            if ($this->isAuthAttemptRequest($request) && ! filled(config('jwt.secret'))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => MessageLocalizer::localize(
+                        'Sign-in is not configured on the server yet. Set JWT_SECRET in laravel/.env (run php artisan jwt:secret).'
+                    ),
+                    'data' => (object) [],
+                ], 503);
+            }
+
             return response()->json([
                 'success' => false,
                 'message' => MessageLocalizer::localize('Authorization token not found or invalid.'),
@@ -129,6 +139,21 @@ class Handler extends ExceptionHandler
                     'data' => (object) [],
                 ], 503);
             }
+
+            $dbUnreachable = in_array($sqlState, ['HY000', '08001', '1045', '1049', '2002'], true)
+                || str_contains($sqlMessage, 'Access denied')
+                || str_contains($sqlMessage, 'Unknown database')
+                || str_contains($sqlMessage, 'Connection refused');
+
+            if ($dbUnreachable && $this->isAuthAttemptRequest($request)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => MessageLocalizer::localize(
+                        'Cannot connect to MySQL. In cPanel, set DB_HOST, DB_DATABASE, DB_USERNAME, and DB_PASSWORD in laravel/.env to match your MySQL user and database.'
+                    ),
+                    'data' => (object) [],
+                ], 503);
+            }
         }
 
         if ($e instanceof HttpException) {
@@ -166,5 +191,12 @@ class Handler extends ExceptionHandler
             'message' => MessageLocalizer::localize($message),
             'data' => $data,
         ], $code);
+    }
+
+    private function isAuthAttemptRequest($request): bool
+    {
+        $path = trim($request->path(), '/');
+
+        return (bool) preg_match('#^api/v1/(customers/(login|register)|employees/login)$#', $path);
     }
 }

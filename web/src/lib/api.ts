@@ -9,8 +9,10 @@ export const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
+  const requestPath = (config.url ?? '').replace(/\?.*$/, '')
+  const isAuthAttempt = AUTH_ATTEMPT_PATH.test(requestPath)
   const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (token && !isAuthAttempt) config.headers.Authorization = `Bearer ${token}`
   const lang = (i18n.language || localStorage.getItem('lang') || 'ar').startsWith('ar')
     ? 'ar'
     : 'en'
