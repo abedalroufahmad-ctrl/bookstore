@@ -218,9 +218,7 @@ class _BookListScreenState extends State<BookListScreen> {
   }
 
   String _categoryLabel(Category c, AppLocalizations t) {
-    final title = t.isAr && (c.subjectTitleAr?.isNotEmpty ?? false)
-        ? c.subjectTitleAr!
-        : (c.subjectTitleEn ?? c.deweyCode ?? '');
+    final title = c.displayTitle(t.locale.languageCode);
     final code = c.deweyCode;
     if (code != null && code.isNotEmpty) return '$title ($code)';
     return title;

@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../models/book.dart';
 import '../providers/auth_provider.dart';
 import '../providers/currency_provider.dart';
+import '../providers/currency_provider.dart';
 import '../theme.dart';
 import '../utils/price_format.dart';
 import '../utils/weight_format.dart';
@@ -73,15 +74,17 @@ class BookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).languageCode;
-    final price = book.price;
+    final currencyCode = context.watch<CurrencyProvider>().currencyCode;
+    final selectedPrice = book.priceForCurrency(currencyCode);
+    final priceSymbol = book.symbolForCurrency(currencyCode);
     final bookDiscount = (book.discountPercent ?? 0).toDouble();
-    final finalDiscount = bookDiscount > 0 ? bookDiscount : (globalDiscount ?? 0);
-    final discountedPrice = finalDiscount > 0 ? price * (1 - finalDiscount / 100) : price;
-    final categoryLabel = book.category == null
+    final finalDiscount = selectedPrice == null
+        ? 0.0
+        : (bookDiscount > 0 ? bookDiscount : (globalDiscount ?? 0));
+    final discountedPrice = selectedPrice == null
         ? null
-        : (locale == 'ar' && (book.category!.subjectTitleAr?.isNotEmpty ?? false)
-            ? book.category!.subjectTitleAr
-            : (book.category!.subjectTitleEn ?? book.category!.deweyCode));
+        : (finalDiscount > 0 ? selectedPrice * (1 - finalDiscount / 100) : selectedPrice);
+    final categoryLabel = book.category?.displayTitle(locale);
 
     return GestureDetector(
       onTap: onTap,
@@ -173,7 +176,7 @@ class BookCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      categoryLabel.toUpperCase(),
+                      categoryLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
@@ -198,12 +201,20 @@ class BookCard extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 6),
-                Row(
+                selectedPrice == null
+                    ? Text(
+                        AppLocalizations.of(context).bookCurrencyUnavailable,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                        ),
+                      )
+                    : Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Flexible(
                       child: Text(
-                        formatBookPrice(discountedPrice, book.currencySymbol),
+                        formatBookPrice(discountedPrice!, priceSymbol),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurface,
@@ -217,7 +228,7 @@ class BookCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          formatBookPrice(price, book.currencySymbol),
+                          formatBookPrice(selectedPrice, priceSymbol),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                             decoration: TextDecoration.lineThrough,
@@ -230,6 +241,7 @@ class BookCard extends StatelessWidget {
                   ],
                 ),
                 if (!book.isSold &&
+                    selectedPrice != null &&
                     context.watch<AuthProvider>().userType != UserType.employee)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),

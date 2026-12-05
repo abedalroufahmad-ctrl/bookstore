@@ -67,11 +67,7 @@ class _CategorySubcategoriesScreenState extends State<CategorySubcategoriesScree
     final parent = _parent;
     final parentTitle = parent == null
         ? widget.parentTitle ?? ''
-        : (localeCode == 'ar' &&
-                parent.subjectTitleAr != null &&
-                parent.subjectTitleAr!.isNotEmpty
-            ? parent.subjectTitleAr!
-            : parent.subjectTitleEn ?? '');
+        : parent.displayTitle(localeCode);
 
     return Scaffold(
       appBar: AppBar(
@@ -85,11 +81,7 @@ class _CategorySubcategoriesScreenState extends State<CategorySubcategoriesScree
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, i) {
                 final cat = _children[i];
-                final title = localeCode == 'ar' &&
-                        cat.subjectTitleAr != null &&
-                        cat.subjectTitleAr!.isNotEmpty
-                    ? cat.subjectTitleAr!
-                    : cat.subjectTitleEn ?? cat.deweyCode ?? '';
+                final title = cat.displayTitle(localeCode);
                 return ListTile(
                   title: Text(title),
                   subtitle: cat.deweyCode != null ? Text(cat.deweyCode!) : null,

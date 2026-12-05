@@ -28,9 +28,9 @@ class ApiClient {
     return lang.startsWith('ar');
   }
 
-  Future<Map<String, String>> _headers({bool json = true}) async {
+  Future<Map<String, String>> _headers({bool json = true, bool authenticated = true}) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('token');
+    final token = authenticated ? prefs.getString('token') : null;
     final lang = prefs.getString('app_locale') ?? 'ar';
     final locale = lang.startsWith('ar') ? 'ar' : 'en';
     return {
@@ -86,13 +86,14 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     T Function(dynamic)? fromJson,
+    bool authenticated = true,
   }) async {
     try {
       final uri = Uri.parse('$_baseUrl$path');
       final res = await _http
           .post(
             uri,
-            headers: await _headers(),
+            headers: await _headers(authenticated: authenticated),
             body: body != null ? jsonEncode(body) : null,
           )
           .timeout(_requestTimeout);

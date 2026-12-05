@@ -20,6 +20,7 @@ class Book {
     this.weight,
     this.coverImage,
     this.coverImageThumb,
+    this.prices = const {},
     this.editionNumber,
     this.discountPercent,
     this.condition = 'new',
@@ -45,6 +46,8 @@ class Book {
   final double? weight;
   final String? coverImage;
   final String? coverImageThumb;
+  /// ISO currency code → amount. Missing codes are not offered.
+  final Map<String, double> prices;
   final int? editionNumber;
   final int? discountPercent;
   final String condition;
@@ -54,6 +57,45 @@ class Book {
   bool get isUsed => condition.toLowerCase() == 'used';
 
   bool get isPurchasable => isVisible && !isSold && stockQuantity > 0;
+
+  String get defaultCurrencyCode {
+    final code = publisher?.defaultCurrencyCode ??
+        publishers
+            ?.map((p) => p.defaultCurrencyCode)
+            .whereType<String>()
+            .map((c) => c.trim().toUpperCase())
+            .firstWhere((c) => c.isNotEmpty, orElse: () => '');
+    return (code == null || code.isEmpty) ? 'USD' : code;
+  }
+
+  /// Price in [currencyCode], matching the web catalog. Null when this
+  /// publisher does not offer the book in that currency.
+  double? priceForCurrency(String currencyCode) {
+    final code = currencyCode.toUpperCase();
+    final explicit = prices[code];
+    if (explicit != null) return explicit;
+    return code == defaultCurrencyCode ? price : null;
+  }
+
+  String symbolForCurrency(String currencyCode) {
+    final code = currencyCode.toUpperCase();
+    final lists = [
+      publisher?.currencies ?? const <ShopCurrencyInfo>[],
+      ...?publishers?.map((p) => p.currencies),
+    ];
+    for (final list in lists) {
+      for (final currency in list) {
+        if (currency.code == code && currency.symbol.trim().isNotEmpty) {
+          return currency.symbol.trim();
+        }
+      }
+    }
+    if (code == defaultCurrencyCode) {
+      final fallback = currencySymbol.trim();
+      if (fallback.isNotEmpty) return fallback;
+    }
+    return code;
+  }
 
   String get currencySymbol {
     final symbol = [
@@ -105,6 +147,17 @@ class Book {
   List<Author> get displayAuthors =>
       authors?.where((a) => (a.name ?? '').trim().isNotEmpty).toList() ??
       const <Author>[];
+
+  static Map<String, double> _parsePrices(dynamic raw) {
+    if (raw is! Map) return const {};
+    final prices = <String, double>{};
+    raw.forEach((key, value) {
+      final code = key.toString().toUpperCase();
+      if (!RegExp(r'^[A-Z]{3}$').hasMatch(code)) return;
+      if (value is num) prices[code] = value.toDouble();
+    });
+    return prices;
+  }
 
   static String? _fixUrl(String? url) {
     if (url == null || url.isEmpty) return null;
@@ -189,6 +242,7 @@ class Book {
       weight: (json['weight'] as num?)?.toDouble(),
       coverImage: _fixUrl(json['cover_image']?.toString()),
       coverImageThumb: _fixUrl(json['cover_image_thumb']?.toString()),
+      prices: _parsePrices(json['prices']),
       editionNumber: (json['edition_number'] as num?)?.toInt(),
       discountPercent: (json['discount_percent'] as num?)?.toInt(),
       condition: (json['condition']?.toString().toLowerCase() == 'used') ? 'used' : 'new',
@@ -240,6 +294,18 @@ class Category {
   final String? subjectTitleEn;
   final String? subjectTitleAr;
   final String? subjectNumber;
+
+  /// Arabic title in Arabic mode, otherwise English, then the Dewey code.
+  String displayTitle(String languageCode) {
+    final arabic = languageCode.toLowerCase().startsWith('ar');
+    final preferred = arabic ? subjectTitleAr : subjectTitleEn;
+    final fallback = arabic ? subjectTitleEn : subjectTitleAr;
+    for (final value in [preferred, fallback, deweyCode]) {
+      final text = value?.trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
 
   factory Category.fromJson(Map<String, dynamic> json) {
     final id = json['_id'] ?? json['id'] ?? '';

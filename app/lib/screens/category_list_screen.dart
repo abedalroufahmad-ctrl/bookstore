@@ -302,7 +302,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                             final cat = cats[j];
                                             return InkWell(
                                               onTap: () {
-                                                final title = localeCode == 'ar' && cat.subjectTitleAr != null && cat.subjectTitleAr!.isNotEmpty ? cat.subjectTitleAr : cat.subjectTitleEn;
+                                                final title = cat.displayTitle(localeCode);
                                                 final isMainSchedule = deweyMainClasses.any((m) => m.code == (cat.deweyCode ?? ''));
                                                 if (browsingRoots && isMainSchedule) {
                                                   Navigator.pushNamed(
@@ -348,7 +348,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                                     Padding(
                                                       padding: const EdgeInsets.symmetric(horizontal: 8),
                                                       child: Text(
-                                                        (localeCode == 'ar' && cat.subjectTitleAr != null && cat.subjectTitleAr!.isNotEmpty ? cat.subjectTitleAr : cat.subjectTitleEn) ?? '',
+                                                        cat.displayTitle(localeCode),
                                                         textAlign: TextAlign.center,
                                                         maxLines: 2,
                                                         overflow: TextOverflow.ellipsis,

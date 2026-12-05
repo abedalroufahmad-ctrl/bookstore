@@ -147,6 +147,8 @@ class AppLocalizations {
   String get bookDescription => _s('الوصف', 'Description');
   String get bookAuthors => _s('المؤلفون', 'Authors');
   String get bookCategory => _s('التصنيف', 'Category');
+  String get bookCurrencyUnavailable =>
+      _s('غير متاح بهذه العملة', 'Not offered in this currency');
   String get bookIsbn => _s('رقم ISBN', 'ISBN');
   String get bookPublisher => _s('الناشر', 'Publisher');
   String get bookYear => _s('السنة', 'Year');

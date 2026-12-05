@@ -361,6 +361,7 @@ class ApiService {
     final res = await _client.post<Map<String, dynamic>>(
       '/customers/login',
       body: {'email': email, 'password': password, 'remember_me': rememberMe},
+      authenticated: false,
     );
     if (res.success && res.data != null) {
       final d = res.data!;
@@ -384,6 +385,7 @@ class ApiService {
     final res = await _client.post<Map<String, dynamic>>(
       '/customers/register',
       body: data,
+      authenticated: false,
     );
     if (res.success && res.data != null) {
       final d = res.data!;
@@ -404,6 +406,7 @@ class ApiService {
     final res = await _client.post<Map<String, dynamic>>(
       '/employees/login',
       body: {'email': email, 'password': password},
+      authenticated: false,
     );
     if (res.success && res.data != null) {
       final d = res.data!;
