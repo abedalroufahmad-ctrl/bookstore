@@ -1,15 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { books as booksApi, warehousesPublic as warehousesApi, publishersPublic as publishersApi } from '../lib/api'
-import { resolveCoverUrl, getPublisherEntries, hasCover } from '../lib/utils'
+import { books as booksApi, warehousesPublic as warehousesApi, publishersPublic as publishersApi, categories as categoriesApi } from '../lib/api'
+import { resolveCoverUrl, getPublisherEntries, hasCover, getBookPriceForCurrency, getCurrencySymbol } from '../lib/utils'
 import { BookCarousel } from '../components/BookCarousel'
-import { useSettings } from '../contexts/SettingsContext'
+import { useSettings } from '../contexts/settingsContextCore'
+import { formatBookPrice } from '../lib/utils'
 import type { Book, Warehouse, Publisher } from '../lib/api'
+import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
+import { DEWEY_MAIN_CLASSES, deweyTopicsForBrowse } from '../lib/deweyClassificationSchedule'
 
 export function HomePage() {
     const { t, i18n } = useTranslation()
     const { settings } = useSettings()
+    const { currencyCode } = useCurrencyPreference()
     const { data, isLoading, error } = useQuery({
         queryKey: ['books', settings.books.per_page],
         queryFn: async () => {
@@ -17,6 +21,15 @@ export function HomePage() {
             return res.data
         },
         staleTime: 60_000,
+    })
+
+    const { data: rootCategoriesData } = useQuery({
+        queryKey: ['categories', 'roots'],
+        queryFn: async () => {
+            const res = await categoriesApi.list({ roots_only: 1, per_page: 50 })
+            return res.data.data?.data ?? []
+        },
+        staleTime: 300_000,
     })
 
     const { data: warehousesData } = useQuery({
@@ -75,18 +88,19 @@ export function HomePage() {
     const newestBooks = [...items].reverse().slice(0, 10)
     const youMightLike = items.slice(0, 8)
 
-    const mainTopics = [
-        { code: '000', name: i18n.language === 'ar' ? 'المعلومات، الحواسيب، الأعمال العامة' : 'Information, Computers, Public Business', icon: '💻' },
-        { code: '100', name: i18n.language === 'ar' ? 'الفلسفة، علم النفس، الأفكار' : 'Philosophy, Psychology, Ideas', icon: '🧠' },
-        { code: '200', name: i18n.language === 'ar' ? 'الدين' : 'Religion', icon: '🕌' },
-        { code: '300', name: i18n.language === 'ar' ? 'العلوم الاجتماعية، المجتمع' : 'Social Sciences, Society', icon: '🌍' },
-        { code: '400', name: i18n.language === 'ar' ? 'اللغة' : 'Language', icon: '🗣️' },
-        { code: '500', name: i18n.language === 'ar' ? 'العلوم الطبيعية، الرياضيات' : 'Natural Sciences, Mathematics', icon: '🔬' },
-        { code: '600', name: i18n.language === 'ar' ? 'التكنولوجيا، العلوم التطبيقية' : 'Technology, Applied Sciences', icon: '⚙️' },
-        { code: '700', name: i18n.language === 'ar' ? 'الفنون، الترفيه، الرياضة' : 'Arts, Entertainment, Sports', icon: '🎨' },
-        { code: '800', name: i18n.language === 'ar' ? 'الأدب' : 'Literature', icon: '📖' },
-        { code: '900', name: i18n.language === 'ar' ? 'التاريخ، الجغرافيا' : 'History, Geography', icon: '🗺️' },
-    ]
+    const rootsByCode = new Map(
+        (rootCategoriesData ?? [])
+            .filter((c: { dewey_code: string }) => DEWEY_MAIN_CLASSES.some((m) => m.code === c.dewey_code))
+            .map((c: { dewey_code: string; _id: string }) => [c.dewey_code, c._id]),
+    )
+    const mainTopics = deweyTopicsForBrowse(i18n.language)
+        .filter((t) => t.code !== 'Other')
+        .map((t) => ({
+            code: t.code,
+            name: t.name,
+            icon: t.icon ?? '📚',
+            categoryId: rootsByCode.get(t.code) as string | undefined,
+        }))
 
     return (
         <div className="home-three-column">
@@ -105,7 +119,7 @@ export function HomePage() {
                     {mainTopics.map((topic) => (
                         <li key={topic.code}>
                             <Link
-                                to={`/categories#topic-${topic.code}`}
+                                to={topic.categoryId ? `/categories/parent/${topic.categoryId}` : '/categories'}
                                 className="flex items-center gap-2 py-2 px-2 rounded hover:bg-[var(--color-primary-light)] transition-colors"
                                 style={{ textDecoration: 'none', color: 'var(--color-text)' }}
                             >
@@ -346,7 +360,27 @@ export function HomePage() {
                                     </div>
                                 )}
                                 <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--color-primary)' }}>
-                                    ${book.price?.toFixed(2) ?? '—'}
+                                    {(() => {
+                                      const defaultCode = book.publisher?.public_settings?.default_currency_code ?? 'USD'
+                                      const selectedPrice = getBookPriceForCurrency(
+                                        book.price,
+                                        book.prices,
+                                        defaultCode,
+                                        currencyCode,
+                                      )
+                                      return selectedPrice == null
+                                        ? t('bookDetail.currencyUnavailable', 'Not offered in this currency')
+                                        : formatBookPrice(
+                                            selectedPrice,
+                                            getCurrencySymbol(
+                                              currencyCode,
+                                              book.publisher?.public_settings?.currencies,
+                                              book.publisher?.public_settings?.currency_symbol,
+                                              defaultCode,
+                                            ),
+                                            currencyCode,
+                                          )
+                                    })()}
                                 </div>
                             </div>
                         </div>

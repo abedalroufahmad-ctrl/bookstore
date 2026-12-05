@@ -71,6 +71,9 @@ export const AdminReportsBooksWithoutCover = lazy(() =>
     default: m.AdminReportsBooksWithoutCover,
   })),
 )
+export const PublisherReports = lazy(() =>
+  import('./pages/PublisherReports').then((m) => ({ default: m.PublisherReports })),
+)
 export const AdminWarehouseBrowse = lazy(() =>
   import('./pages/AdminWarehouseBrowse').then((m) => ({
     default: m.AdminWarehouseBrowse,
@@ -89,6 +92,9 @@ export const AuthorBooks = lazy(() =>
 )
 export const CategoryList = lazy(() =>
   import('./pages/CategoryList').then((m) => ({ default: m.CategoryList })),
+)
+export const CategorySubcategories = lazy(() =>
+  import('./pages/CategorySubcategories').then((m) => ({ default: m.CategorySubcategories })),
 )
 export const CategoryBooks = lazy(() =>
   import('./pages/CategoryBooks').then((m) => ({ default: m.CategoryBooks })),

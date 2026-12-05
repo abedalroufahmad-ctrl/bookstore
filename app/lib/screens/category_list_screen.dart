@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/api_service.dart';
 import '../l10n/app_localizations.dart';
 import '../models/book.dart';
+import '../data/dewey_classification_schedule.dart';
 import '../utils/book_grid.dart';
 
 class CategoryListScreen extends StatefulWidget {
@@ -96,7 +97,12 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
       _hasMore = true;
       _lastSearchQuery = search;
     });
-    final res = await ApiService.instance.getCategoriesPaginated(1, perPage: _perPage, search: search);
+    final res = await ApiService.instance.getCategoriesPaginated(
+      1,
+      perPage: _perPage,
+      search: search,
+      rootsOnly: search == null || search.isEmpty,
+    );
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -162,31 +168,26 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
     
     final localeCode = Localizations.localeOf(context).languageCode;
     
-    final topics = [
-      {'range': [0, 99], 'name': localeCode == 'ar' ? 'المعلومات، الحواسيب، الأعمال العامة' : 'Information, Computers, Public Business', 'code': '000'},
-      {'range': [100, 199], 'name': localeCode == 'ar' ? 'الفلسفة، علم النفس، الأفكار' : 'Philosophy, Psychology, Ideas', 'code': '100'},
-      {'range': [200, 299], 'name': localeCode == 'ar' ? 'الدين' : 'Religion', 'code': '200'},
-      {'range': [300, 399], 'name': localeCode == 'ar' ? 'العلوم الاجتماعية، المجتمع' : 'Social Sciences, Society', 'code': '300'},
-      {'range': [400, 499], 'name': localeCode == 'ar' ? 'اللغة' : 'Language', 'code': '400'},
-      {'range': [500, 599], 'name': localeCode == 'ar' ? 'العلوم الطبيعية، الرياضيات' : 'Natural Sciences, Mathematics', 'code': '500'},
-      {'range': [600, 699], 'name': localeCode == 'ar' ? 'التكنولوجيا، العلوم التطبيقية' : 'Technology, Applied Sciences', 'code': '600'},
-      {'range': [700, 799], 'name': localeCode == 'ar' ? 'الفنون، الترفيه، الرياضة' : 'Arts, Entertainment, Sports', 'code': '700'},
-      {'range': [800, 899], 'name': localeCode == 'ar' ? 'الأدب' : 'Literature', 'code': '800'},
-      {'range': [900, 999], 'name': localeCode == 'ar' ? 'التاريخ، الجغرافيا' : 'History, Geography', 'code': '900'},
-      {'range': [-1, -1], 'name': localeCode == 'ar' ? 'أخرى' : 'Other', 'code': 'Other'},
-    ];
-
+    final browsingRoots = _lastSearchQuery == null || _lastSearchQuery!.isEmpty;
     final groupedTopics = <Map<String, dynamic>>[];
-    for (final topic in topics) {
-      if (_topicCodeFilter != null && _topicCodeFilter != topic['code']) continue;
-      final range = topic['range'] as List<int>;
-      final cats = _categories.where((cat) {
-        final c = int.tryParse(cat.deweyCode ?? '') ?? -1;
-        if (topic['code'] == 'Other') return c < 0 || c > 999;
-        return c >= range[0] && c <= range[1];
-      }).toList();
-      if (cats.isNotEmpty) {
-        groupedTopics.add({'topic': topic, 'cats': cats});
+    if (browsingRoots) {
+      groupedTopics.add({
+        'topic': {'code': '', 'name': '', 'divisions': <dynamic>[]},
+        'cats': _categories,
+      });
+    } else {
+      final topics = deweyTopicsForBrowse(localeCode);
+      for (final topic in topics) {
+        if (_topicCodeFilter != null && _topicCodeFilter != topic['code']) continue;
+        final range = topic['range'] as List<int>;
+        final cats = _categories.where((cat) {
+          final c = int.tryParse(cat.deweyCode ?? '') ?? -1;
+          if (topic['code'] == 'Other') return c < 0 || c > 999;
+          return c >= range[0] && c <= range[1];
+        }).toList();
+        if (cats.isNotEmpty) {
+          groupedTopics.add({'topic': topic, 'cats': cats});
+        }
       }
     }
 
@@ -260,16 +261,33 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                     final topic = group['topic'] as Map<String, dynamic>;
                                     final cats = group['cats'] as List<Category>;
 
+                                    final showTopicHeader = (topic['code'] as String).isNotEmpty;
                                     return Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Padding(
-                                          padding: EdgeInsets.only(bottom: 12, top: i > 0 ? 24 : 0),
-                                          child: Text(
-                                            topic['code'] == 'Other' ? topic['name'] : '${topic['code']} - ${topic['name']}',
-                                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                        if (showTopicHeader)
+                                          Padding(
+                                            padding: EdgeInsets.only(top: i > 0 ? 24 : 0),
+                                            child: Text(
+                                              topic['code'] == 'Other' ? topic['name'] : '${topic['code']} — ${topic['name']}',
+                                              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                            ),
                                           ),
-                                        ),
+                                        if (showTopicHeader && (topic['divisions'] as List).isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 4, bottom: 12),
+                                            child: Text(
+                                              (topic['divisions'] as List)
+                                                  .map((d) => '${d['code']} ${d['name']}')
+                                                  .join(' · '),
+                                              style: theme.textTheme.bodySmall?.copyWith(
+                                                color: theme.colorScheme.onSurfaceVariant,
+                                                height: 1.35,
+                                              ),
+                                            ),
+                                          )
+                                        else
+                                          const SizedBox(height: 12),
                                         GridView.builder(
                                           shrinkWrap: true,
                                           physics: const NeverScrollableScrollPhysics(),
@@ -284,12 +302,21 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                             final cat = cats[j];
                                             return InkWell(
                                               onTap: () {
-                                                final title = localeCode == 'ar' && cat.subjectTitleAr != null && cat.subjectTitleAr!.isNotEmpty ? cat.subjectTitleAr : cat.subjectTitleEn;
-                                                Navigator.pushNamed(
-                                                  context,
-                                                  '/category/${cat.id}',
-                                                  arguments: {'title': title},
-                                                );
+                                                final title = cat.displayTitle(localeCode);
+                                                final isMainSchedule = deweyMainClasses.any((m) => m.code == (cat.deweyCode ?? ''));
+                                                if (browsingRoots && isMainSchedule) {
+                                                  Navigator.pushNamed(
+                                                    context,
+                                                    '/category-parent',
+                                                    arguments: cat.id,
+                                                  );
+                                                } else {
+                                                  Navigator.pushNamed(
+                                                    context,
+                                                    '/category/${cat.id}',
+                                                    arguments: {'title': title},
+                                                  );
+                                                }
                                               },
                                               borderRadius: BorderRadius.circular(12),
                                               child: Container(
@@ -321,7 +348,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                                                     Padding(
                                                       padding: const EdgeInsets.symmetric(horizontal: 8),
                                                       child: Text(
-                                                        (localeCode == 'ar' && cat.subjectTitleAr != null && cat.subjectTitleAr!.isNotEmpty ? cat.subjectTitleAr : cat.subjectTitleEn) ?? '',
+                                                        cat.displayTitle(localeCode),
                                                         textAlign: TextAlign.center,
                                                         maxLines: 2,
                                                         overflow: TextOverflow.ellipsis,

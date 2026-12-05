@@ -29,6 +29,42 @@ export function isTrustedPayPalUrl(raw: string): boolean {
   }
 }
 
+export function isTrustedStripeCheckoutUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'https:' && url.hostname.toLowerCase() === 'checkout.stripe.com'
+  } catch {
+    return false
+  }
+}
+
+export function paymentMethodLabel(method: string | undefined, t: (key: string) => string): string {
+  switch (method?.toLowerCase()) {
+    case 'cod':
+      return t('checkout.paymentCOD')
+    case 'paypal':
+      return t('checkout.paymentPayPal')
+    case 'card':
+    case 'stripe':
+      return t('checkout.paymentCard')
+    default:
+      return method || '-'
+  }
+}
+
+export function paymentStatusLabel(status: string | undefined, t: (key: string) => string): string {
+  switch (status?.toLowerCase()) {
+    case 'pending':
+      return t('admin.paymentPending')
+    case 'paid':
+      return t('admin.paymentPaid')
+    case 'failed':
+      return t('admin.paymentFailed')
+    default:
+      return status || '-'
+  }
+}
+
 /** Constant-time string equality, so comparing secrets does not leak how many leading characters match. */
 export function secureEquals(a: string, b: string): boolean {
   const length = Math.max(a.length, b.length)
@@ -52,18 +88,25 @@ export function hasCover(book: { cover_image?: string; cover_image_thumb?: strin
  * Converts full URLs with localhost/127.0.0.1 to relative paths so they go through
  * the Vite proxy and load correctly from any device on the LAN.
  */
+function sitePath(pathname: string): string {
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+  const path = pathname.startsWith('/') ? pathname : `/${pathname}`
+  if (!base || path === base || path.startsWith(`${base}/`)) return path
+  return `${base}${path}`
+}
+
 export function resolveCoverUrl(path: string | undefined, apiBase?: string): string {
   if (!path) return ''
   if (path.startsWith('http://') || path.startsWith('https://')) {
     try {
       const url = new URL(path)
       const pageOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-      // Use relative path when API origin differs from page (e.g. localhost:8000 vs :5173, or different host)
+      // Use a site path when the API origin differs from the page (localhost:8000 vs :5173, or a subdirectory deploy).
       if (pageOrigin && url.origin !== pageOrigin) {
-        return url.pathname
+        return sitePath(url.pathname)
       }
       if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-        return url.pathname
+        return sitePath(url.pathname)
       }
       return path
     } catch {
@@ -73,7 +116,26 @@ export function resolveCoverUrl(path: string | undefined, apiBase?: string): str
   const base = apiBase || import.meta.env.VITE_API_URL || '/api/v1'
   const baseWithoutApi = base.replace(/\/api\/v1$/, '')
   const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  return baseWithoutApi ? `${baseWithoutApi}${normalizedPath}` : normalizedPath
+  return baseWithoutApi ? `${baseWithoutApi}${normalizedPath}` : sitePath(normalizedPath)
+}
+
+export function categoryDisplayName(
+  category:
+    | {
+        subject_title_en?: string | null
+        subject_title_ar?: string | null
+        dewey_code?: string | null
+      }
+    | null
+    | undefined,
+  language?: string | null,
+): string | undefined {
+  if (!category) return undefined
+  const arabic = (language ?? '').toLowerCase().startsWith('ar')
+  const title = arabic
+    ? category.subject_title_ar || category.subject_title_en
+    : category.subject_title_en || category.subject_title_ar
+  return title || category.dewey_code || undefined
 }
 
 export type PublisherRef = { _id?: string; id?: string; name?: string }
@@ -187,4 +249,43 @@ export function calculateDiscountedPrice(
         discountUsed: globalDiscount,
         isSpecial: false,
     }
+}
+
+export function formatBookPrice(price: number, currencySymbol?: string, currencyCode?: string): string {
+  const symbol = currencySymbol?.trim() || '$'
+  const separator = symbol.length > 1 ? ' ' : ''
+  let fractionDigits = 2
+  if (currencyCode) {
+    try {
+      fractionDigits = new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currencyCode,
+      }).resolvedOptions().maximumFractionDigits ?? 2
+    } catch {
+      fractionDigits = 2
+    }
+  }
+  return `${symbol}${separator}${price.toFixed(fractionDigits)}`
+}
+
+export function getBookPriceForCurrency(
+  price: number,
+  prices: Record<string, number> | undefined,
+  defaultCurrencyCode: string | undefined,
+  currencyCode: string,
+): number | null {
+  const explicitPrice = prices?.[currencyCode]
+  if (typeof explicitPrice === 'number' && Number.isFinite(explicitPrice)) return explicitPrice
+
+  return currencyCode === (defaultCurrencyCode || 'USD') ? price : null
+}
+
+export function getCurrencySymbol(
+  currencyCode: string,
+  currencies: { code: string; symbol: string }[] | undefined,
+  fallbackSymbol?: string,
+  defaultCurrencyCode = 'USD',
+): string {
+  return currencies?.find((currency) => currency.code === currencyCode)?.symbol
+    ?? (currencyCode === defaultCurrencyCode ? fallbackSymbol?.trim() || currencyCode : currencyCode)
 }

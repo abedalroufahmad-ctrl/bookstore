@@ -20,6 +20,7 @@ class Book {
     this.weight,
     this.coverImage,
     this.coverImageThumb,
+    this.prices = const {},
     this.editionNumber,
     this.discountPercent,
     this.condition = 'new',
@@ -45,6 +46,8 @@ class Book {
   final double? weight;
   final String? coverImage;
   final String? coverImageThumb;
+  /// ISO currency code → amount. Missing codes are not offered.
+  final Map<String, double> prices;
   final int? editionNumber;
   final int? discountPercent;
   final String condition;
@@ -54,6 +57,56 @@ class Book {
   bool get isUsed => condition.toLowerCase() == 'used';
 
   bool get isPurchasable => isVisible && !isSold && stockQuantity > 0;
+
+  String get defaultCurrencyCode {
+    final code = publisher?.defaultCurrencyCode ??
+        publishers
+            ?.map((p) => p.defaultCurrencyCode)
+            .whereType<String>()
+            .map((c) => c.trim().toUpperCase())
+            .firstWhere((c) => c.isNotEmpty, orElse: () => '');
+    return (code == null || code.isEmpty) ? 'USD' : code;
+  }
+
+  /// Price in [currencyCode], matching the web catalog. Null when this
+  /// publisher does not offer the book in that currency.
+  double? priceForCurrency(String currencyCode) {
+    final code = currencyCode.toUpperCase();
+    final explicit = prices[code];
+    if (explicit != null) return explicit;
+    return code == defaultCurrencyCode ? price : null;
+  }
+
+  String symbolForCurrency(String currencyCode) {
+    final code = currencyCode.toUpperCase();
+    final lists = [
+      publisher?.currencies ?? const <ShopCurrencyInfo>[],
+      ...?publishers?.map((p) => p.currencies),
+    ];
+    for (final list in lists) {
+      for (final currency in list) {
+        if (currency.code == code && currency.symbol.trim().isNotEmpty) {
+          return currency.symbol.trim();
+        }
+      }
+    }
+    if (code == defaultCurrencyCode) {
+      final fallback = currencySymbol.trim();
+      if (fallback.isNotEmpty) return fallback;
+    }
+    return code;
+  }
+
+  String get currencySymbol {
+    final symbol = [
+      publisher?.currencySymbol,
+      ...?publishers?.map((publisher) => publisher.currencySymbol),
+    ].whereType<String>().map((symbol) => symbol.trim()).firstWhere(
+          (symbol) => symbol.isNotEmpty,
+          orElse: () => r'$',
+        );
+    return symbol;
+  }
 
   /// Well-known placeholder hosts that don't count as real covers.
   static const _placeholderHosts = [
@@ -95,11 +148,30 @@ class Book {
       authors?.where((a) => (a.name ?? '').trim().isNotEmpty).toList() ??
       const <Author>[];
 
+  static Map<String, double> _parsePrices(dynamic raw) {
+    if (raw is! Map) return const {};
+    final prices = <String, double>{};
+    raw.forEach((key, value) {
+      final code = key.toString().toUpperCase();
+      if (!RegExp(r'^[A-Z]{3}$').hasMatch(code)) return;
+      if (value is num) prices[code] = value.toDouble();
+    });
+    return prices;
+  }
+
   static String? _fixUrl(String? url) {
     if (url == null || url.isEmpty) return null;
-    if (url.startsWith('http://localhost:8000') || url.startsWith('http://127.0.0.1:8000')) {
+    final parsed = Uri.tryParse(url);
+    if (parsed == null) return url;
+    if (parsed.host == 'localhost' || parsed.host == '127.0.0.1') {
       final base = Uri.parse(apiBaseUrl);
-      return url.replaceFirst('localhost', base.host).replaceFirst('127.0.0.1', base.host);
+      return Uri(
+        scheme: base.scheme,
+        host: base.host,
+        port: base.hasPort ? base.port : null,
+        path: parsed.path,
+        query: parsed.query.isEmpty ? null : parsed.query,
+      ).toString();
     }
     return url;
   }
@@ -170,6 +242,7 @@ class Book {
       weight: (json['weight'] as num?)?.toDouble(),
       coverImage: _fixUrl(json['cover_image']?.toString()),
       coverImageThumb: _fixUrl(json['cover_image_thumb']?.toString()),
+      prices: _parsePrices(json['prices']),
       editionNumber: (json['edition_number'] as num?)?.toInt(),
       discountPercent: (json['discount_percent'] as num?)?.toInt(),
       condition: (json['condition']?.toString().toLowerCase() == 'used') ? 'used' : 'new',
@@ -206,34 +279,110 @@ class Book {
 
 
 class Category {
-  Category({required this.id, this.deweyCode, this.subjectTitleEn, this.subjectTitleAr});
+  Category({
+    required this.id,
+    this.parentId,
+    this.deweyCode,
+    this.subjectTitleEn,
+    this.subjectTitleAr,
+    this.subjectNumber,
+  });
 
   final String id;
+  final int? parentId;
   final String? deweyCode;
   final String? subjectTitleEn;
   final String? subjectTitleAr;
+  final String? subjectNumber;
+
+  /// Arabic title in Arabic mode, otherwise English, then the Dewey code.
+  String displayTitle(String languageCode) {
+    final arabic = languageCode.toLowerCase().startsWith('ar');
+    final preferred = arabic ? subjectTitleAr : subjectTitleEn;
+    final fallback = arabic ? subjectTitleEn : subjectTitleAr;
+    for (final value in [preferred, fallback, deweyCode]) {
+      final text = value?.trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
 
   factory Category.fromJson(Map<String, dynamic> json) {
     final id = json['_id'] ?? json['id'] ?? '';
+    final parentRaw = json['parent_id'];
     return Category(
       id: id.toString(),
+      parentId: parentRaw == null ? null : int.tryParse(parentRaw.toString()),
       deweyCode: json['dewey_code'],
       subjectTitleEn: json['subject_title_en'],
       subjectTitleAr: json['subject_title_ar'],
+      subjectNumber: json['subject_number']?.toString(),
     );
   }
 }
 
 class Publisher {
-  Publisher({required this.id, this.name});
+  Publisher({
+    required this.id,
+    this.name,
+    this.currencySymbol,
+    this.defaultCurrencyCode,
+    this.currencies = const [],
+  });
 
   final String id;
   final String? name;
+  final String? currencySymbol;
+  final String? defaultCurrencyCode;
+  final List<ShopCurrencyInfo> currencies;
 
   factory Publisher.fromJson(Map<String, dynamic> json) {
     final id = json['_id'] ?? json['id'] ?? '';
-    return Publisher(id: id.toString(), name: json['name']);
+    final settings = json['public_settings'] ?? json['settings'];
+    final currencies = <ShopCurrencyInfo>[];
+    if (settings is Map) {
+      final rawList = settings['currencies'];
+      if (rawList is List) {
+        for (final item in rawList) {
+          if (item is Map) {
+            final code = item['code']?.toString().toUpperCase() ?? '';
+            if (RegExp(r'^[A-Z]{3}$').hasMatch(code)) {
+              currencies.add(
+                ShopCurrencyInfo(
+                  code: code,
+                  symbol: item['symbol']?.toString() ?? code,
+                  name: item['name']?.toString() ?? code,
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+    return Publisher(
+      id: id.toString(),
+      name: json['name'],
+      currencySymbol: settings is Map
+          ? settings['currency_symbol']?.toString()
+          : json['currency_symbol']?.toString(),
+      defaultCurrencyCode: settings is Map
+          ? settings['default_currency_code']?.toString().toUpperCase()
+          : null,
+      currencies: currencies,
+    );
   }
+}
+
+class ShopCurrencyInfo {
+  const ShopCurrencyInfo({
+    required this.code,
+    required this.symbol,
+    this.name = '',
+  });
+
+  final String code;
+  final String symbol;
+  final String name;
 }
 
 class Warehouse {
