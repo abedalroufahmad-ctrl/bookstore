@@ -6,14 +6,16 @@ Flutter client for the bookstore platform. It handles customer browsing and chec
 
 ```bash
 flutter pub get
-flutter run                                          # emulator / simulator (10.0.2.2 or localhost:8000)
-flutter run --dart-define=API_HOST=192.168.x.x       # physical device on the same Wi‑Fi
+flutter run                                          # live API at bookstore.tabibsyria.com
+flutter run --dart-define=API_HOST=10.0.2.2          # local API on the Android emulator
+flutter run --dart-define=API_HOST=localhost         # local API on desktop or the iOS simulator
+flutter run --dart-define=API_HOST=192.168.x.x       # local API from a phone on the same Wi‑Fi
 flutter analyze
 ```
 
 ### Production API (`https://bookstore.tabibsyria.com`)
 
-The live site serves JSON at **`/index.php/api/v1`** (plain `/api/v1` returns 404 until Apache rewrite is fixed). Pass the full base URL at build time:
+The live site serves JSON at **`/index.php/api/v1`**. `flutter run` and release builds use that URL unless you pass `API_BASE_URL` or `API_HOST`.
 
 ```bash
 # Android APK (install file)

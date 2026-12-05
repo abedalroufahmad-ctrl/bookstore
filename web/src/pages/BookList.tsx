@@ -12,6 +12,7 @@ import {
   type Publisher,
 } from '../lib/api'
 import { BookCard } from '../components/BookCard'
+import { categoryDisplayName } from '../lib/utils'
 import { type BookConditionFilterValue } from '../components/BookConditionFilter'
 import { Pagination } from '../components/Pagination'
 import { useSettings } from '../contexts/settingsContextCore'
@@ -35,20 +36,7 @@ function extractList<T>(data: unknown): T[] {
 }
 
 function categoryLabel(c: Category, lang?: string) {
-  const title =
-    lang?.startsWith('ar') && c.subject_title_ar
-      ? c.subject_title_ar
-      : c.subject_title_en
-  return title || c.dewey_code
-}
-
-function bookCategoryName(book: {
-  category?: { subject_title_en?: string; subject_title_ar?: string; dewey_code?: string } | null
-}, lang?: string): string | null {
-  const c = book.category
-  if (!c) return null
-  if (lang?.startsWith('ar') && c.subject_title_ar) return c.subject_title_ar
-  return c.subject_title_en || c.dewey_code || null
+  return categoryDisplayName(c, lang) ?? c.dewey_code
 }
 
 type DraftFilters = {
@@ -347,7 +335,7 @@ export function BookList() {
               publishers={getPublisherEntries(book)}
               warehouseName={book.warehouse?.name}
               warehouseId={getWarehouseId(book)}
-              categoryName={bookCategoryName(book, i18n.language)}
+              categoryName={categoryDisplayName(book.category, i18n.language)}
               weight={book.weight}
               discountPercent={book.discount_percent}
               globalDiscount={settings.global_discount}

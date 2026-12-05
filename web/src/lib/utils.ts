@@ -119,6 +119,25 @@ export function resolveCoverUrl(path: string | undefined, apiBase?: string): str
   return baseWithoutApi ? `${baseWithoutApi}${normalizedPath}` : sitePath(normalizedPath)
 }
 
+export function categoryDisplayName(
+  category:
+    | {
+        subject_title_en?: string | null
+        subject_title_ar?: string | null
+        dewey_code?: string | null
+      }
+    | null
+    | undefined,
+  language?: string | null,
+): string | undefined {
+  if (!category) return undefined
+  const arabic = (language ?? '').toLowerCase().startsWith('ar')
+  const title = arabic
+    ? category.subject_title_ar || category.subject_title_en
+    : category.subject_title_en || category.subject_title_ar
+  return title || category.dewey_code || undefined
+}
+
 export type PublisherRef = { _id?: string; id?: string; name?: string }
 
 /** All publishers on a book (multi + legacy single). */

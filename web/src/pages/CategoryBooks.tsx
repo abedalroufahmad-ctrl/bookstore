@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { categories as categoriesApi, books as booksApi } from '../lib/api'
-import { getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { categoryDisplayName, getPublisherEntries, getWarehouseId } from '../lib/utils'
 import { BookCard } from '../components/BookCard'
 import { useSettings } from '../contexts/settingsContextCore'
 import { catalogGridStyle } from '../contexts/settingsUtils'
@@ -184,7 +184,7 @@ export function CategoryBooks() {
                             warehouseName={book.warehouse?.name}
                             warehouseId={getWarehouseId(book)}
                             weight={book.weight}
-                            categoryName={(book.category && (book.category.subject_title_en || book.category.subject_title_ar || book.category.dewey_code)) || undefined}
+                            categoryName={categoryDisplayName(book.category, i18n.language)}
                             discountPercent={book.discount_percent ?? 0}
                             globalDiscount={settings.global_discount ?? 0}
                             condition={book.condition}

@@ -6,7 +6,7 @@ import { books, cart } from '../lib/api'
 import { useAuth } from '../contexts/authContextCore'
 import { useSettings } from '../contexts/settingsContextCore'
 import { formatWeight } from '../contexts/settingsUtils'
-import { calculateDiscountedPrice, formatBookPrice, getBookPriceForCurrency, getCurrencySymbol, resolveCoverUrl, getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { calculateDiscountedPrice, categoryDisplayName, formatBookPrice, getBookPriceForCurrency, getCurrencySymbol, resolveCoverUrl, getPublisherEntries, getWarehouseId } from '../lib/utils'
 import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
 
 const InfoRow = ({ label, value, alwaysShow }: { label: string; value: React.ReactNode; alwaysShow?: boolean }) => {
@@ -202,10 +202,10 @@ export function BookDetail() {
               value={
                 category && (category._id ? (
                   <Link to={`/categories/${category._id}`} style={{ color: 'var(--color-primary)' }} className="hover:underline">
-                    {i18n.language === 'ar' && category.subject_title_ar ? category.subject_title_ar : (category.subject_title_en ?? category.dewey_code)}
+                    {categoryDisplayName(category, i18n.language)}
                   </Link>
                 ) : (
-                  i18n.language === 'ar' && category.subject_title_ar ? category.subject_title_ar : (category.subject_title_en ?? category.dewey_code)
+                  categoryDisplayName(category, i18n.language)
                 ))
               }
             />

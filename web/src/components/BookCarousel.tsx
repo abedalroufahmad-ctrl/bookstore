@@ -1,8 +1,9 @@
 import { useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import { BookCard } from './BookCard'
 import type { Book } from '../lib/api'
 import { useAddToCart } from '../hooks/useAddToCart'
-import { getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { categoryDisplayName, getPublisherEntries, getWarehouseId } from '../lib/utils'
 
 interface BookCarouselProps {
     title: string
@@ -18,6 +19,7 @@ export function BookCarousel({
     showAllLink,
 }: BookCarouselProps) {
     const scrollRef = useRef<HTMLDivElement>(null)
+    const { i18n } = useTranslation()
     const { handleAddToCart, isAddingToCart, isInCart } = useAddToCart()
 
     const scroll = (direction: 'left' | 'right') => {
@@ -80,7 +82,7 @@ export function BookCarousel({
                             warehouseName={book.warehouse?.name}
                             warehouseId={getWarehouseId(book)}
                             weight={book.weight}
-                            categoryName={(book.category && (book.category.subject_title_en || book.category.subject_title_ar || book.category.dewey_code)) || undefined}
+                            categoryName={categoryDisplayName(book.category, i18n.language)}
                             discountPercent={book.discount_percent}
                             globalDiscount={globalDiscount}
                             condition={book.condition}
