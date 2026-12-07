@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { books as booksApi, warehousesPublic as warehousesApi, publishersPublic as publishersApi, categories as categoriesApi } from '../lib/api'
-import { resolveCoverUrl, getPublisherEntries, hasCover, getBookPriceForCurrency, getCurrencySymbol } from '../lib/utils'
+import { resolveCoverUrl, getPublisherEntries, hasCover, resolveBookPriceOffer, getCurrencySymbol } from '../lib/utils'
 import { BookCarousel } from '../components/BookCarousel'
 import { useSettings } from '../contexts/settingsContextCore'
 import { formatBookPrice } from '../lib/utils'
@@ -362,24 +362,26 @@ export function HomePage() {
                                 <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--color-primary)' }}>
                                     {(() => {
                                       const defaultCode = book.publisher?.public_settings?.default_currency_code ?? 'USD'
-                                      const selectedPrice = getBookPriceForCurrency(
+                                      const offer = resolveBookPriceOffer(
                                         book.price,
                                         book.prices,
                                         defaultCode,
                                         currencyCode,
                                       )
-                                      return selectedPrice == null
-                                        ? t('bookDetail.currencyUnavailable', 'Not offered in this currency')
-                                        : formatBookPrice(
-                                            selectedPrice,
-                                            getCurrencySymbol(
-                                              currencyCode,
-                                              book.publisher?.public_settings?.currencies,
-                                              book.publisher?.public_settings?.currency_symbol,
-                                              defaultCode,
-                                            ),
-                                            currencyCode,
-                                          )
+                                      if (!offer) return t('bookDetail.currencyUnavailable', 'Not offered in this currency')
+                                      const label = formatBookPrice(
+                                        offer.amount,
+                                        getCurrencySymbol(
+                                          offer.currencyCode,
+                                          book.publisher?.public_settings?.currencies,
+                                          book.publisher?.public_settings?.currency_symbol,
+                                          defaultCode,
+                                        ),
+                                        offer.currencyCode,
+                                      )
+                                      return offer.usingAlternate
+                                        ? `${label} · ${t('bookDetail.pricedIn', { currency: offer.currencyCode })}`
+                                        : label
                                     })()}
                                 </div>
                             </div>

@@ -104,6 +104,7 @@
     "sold": "مباع",
     "description": "الوصف",
     "addToCart": "أضف إلى السلة",
+    "pricedIn": "السعر بعملة {{currency}}",
     "loginToAddToCart": "سجّل دخولك للإضافة إلى السلة",
     "clickToViewOriginal": "انقر لعرض الصورة الأصلية"
   },

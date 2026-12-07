@@ -49,8 +49,10 @@ class CartWarehouseCurrencyTest extends MongoFeatureTestCase
             $cartService->getOrCreateActiveCart($customer),
             (string) $book->_id,
             2,
-            'SYP'
+            'USD'
         );
+        $stored = collect($cart->items ?? [])->first();
+        $this->assertSame('SYP', $stored['currency_code']);
 
         $items = $cartService->getItemsWithDetails($cart, 'USD');
 

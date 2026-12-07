@@ -68,13 +68,49 @@ class Book {
     return (code == null || code.isEmpty) ? 'USD' : code;
   }
 
-  /// Price in [currencyCode], matching the web catalog. Null when this
-  /// publisher does not offer the book in that currency.
-  double? priceForCurrency(String currencyCode) {
+  /// Price in the shopper currency, or in another currency this book is sold in.
+  BookPriceOffer? offerForCurrency(String currencyCode) {
+    final preferred = currencyCode.toUpperCase();
+    final preferredAmount = _amountIn(preferred);
+    if (preferredAmount != null) {
+      return BookPriceOffer(
+        amount: preferredAmount,
+        currencyCode: preferred,
+        usingAlternate: false,
+      );
+    }
+    final fallback = defaultCurrencyCode;
+    final fallbackAmount = _amountIn(fallback);
+    if (fallbackAmount != null) {
+      return BookPriceOffer(
+        amount: fallbackAmount,
+        currencyCode: fallback,
+        usingAlternate: true,
+      );
+    }
+    for (final entry in prices.entries) {
+      return BookPriceOffer(
+        amount: entry.value,
+        currencyCode: entry.key,
+        usingAlternate: entry.key != preferred,
+      );
+    }
+    return null;
+  }
+
+  double? _amountIn(String currencyCode) {
     final code = currencyCode.toUpperCase();
     final explicit = prices[code];
     if (explicit != null) return explicit;
-    return code == defaultCurrencyCode ? price : null;
+    if (code == defaultCurrencyCode) return price;
+    return null;
+  }
+
+  /// Price in [currencyCode]. Null when this publisher does not sell the book in it.
+  double? priceForCurrency(String currencyCode) {
+    final offer = offerForCurrency(currencyCode);
+    if (offer == null || offer.usingAlternate) return null;
+    return offer.amount;
   }
 
   String symbolForCurrency(String currencyCode) {
@@ -277,6 +313,18 @@ class Book {
   }
 }
 
+
+class BookPriceOffer {
+  const BookPriceOffer({
+    required this.amount,
+    required this.currencyCode,
+    required this.usingAlternate,
+  });
+
+  final double amount;
+  final String currencyCode;
+  final bool usingAlternate;
+}
 
 class Category {
   Category({

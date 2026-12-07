@@ -104,6 +104,7 @@
     "sold": "Sold",
     "description": "Description",
     "addToCart": "Add to Cart",
+    "pricedIn": "Priced in {{currency}}",
     "loginToAddToCart": "Login to Add to Cart",
     "clickToViewOriginal": "Click to view original"
   },

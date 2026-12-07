@@ -41,6 +41,7 @@ class CartService extends BaseService implements CartServiceInterface
         }
 
         $this->assertBookPurchasable($book, $quantity);
+        $currencyCode = $this->offeredCurrency($book, $currencyCode);
 
         $items = array_values($cart->items ?? []);
         $existingIndex = null;
@@ -95,6 +96,7 @@ class CartService extends BaseService implements CartServiceInterface
         }
 
         $this->assertBookPurchasable($book, $quantity);
+        $currencyCode = $this->offeredCurrency($book, $currencyCode);
 
         $items = array_values($cart->items ?? []);
         $existingIndex = null;
@@ -323,6 +325,58 @@ class CartService extends BaseService implements CartServiceInterface
             $basePrice * (1 - $discount / 100),
             $currencyCode ?? $this->defaultCurrencyCode($book)
         );
+    }
+
+    /**
+     * Shopper currency when the book is priced in it; otherwise the publisher
+     * currency (or another priced currency) so the customer can still buy.
+     */
+    private function offeredCurrency(Book $book, ?string $requested): string
+    {
+        $requested = strtoupper($requested ?? $this->defaultCurrencyCode($book));
+        if ($this->isOfferedIn($book, $requested)) {
+            return $requested;
+        }
+
+        $fallback = $this->defaultCurrencyCode($book);
+        if ($this->isOfferedIn($book, $fallback)) {
+            return $fallback;
+        }
+
+        $prices = is_array($book->prices) ? $book->prices : [];
+        foreach (array_keys($prices) as $code) {
+            $code = strtoupper((string) $code);
+            if ($this->isOfferedIn($book, $code)) {
+                return $code;
+            }
+        }
+
+        return $requested;
+    }
+
+    private function isOfferedIn(Book $book, string $currencyCode): bool
+    {
+        $currencyCode = strtoupper($currencyCode);
+        $settings = $this->publisherSettings($book);
+        $enabledCodes = array_map(
+            fn ($code) => strtoupper((string) $code),
+            array_column(array_filter($settings['currencies'] ?? [], 'is_array'), 'code')
+        );
+        if ($enabledCodes === []) {
+            $enabledCodes = ['USD'];
+        }
+        if (! in_array($currencyCode, $enabledCodes, true)) {
+            return false;
+        }
+
+        $prices = is_array($book->prices) ? $book->prices : [];
+        $normalized = [];
+        foreach ($prices as $code => $amount) {
+            $normalized[strtoupper((string) $code)] = $amount;
+        }
+
+        return array_key_exists($currencyCode, $normalized)
+            || $currencyCode === $this->defaultCurrencyCode($book);
     }
 
     private function defaultCurrencyCode(Book $book): string

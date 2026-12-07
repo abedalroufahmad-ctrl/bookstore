@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { calculateDiscountedPrice, formatBookPrice, getBookPriceForCurrency, getCurrencySymbol, resolveCoverUrl } from '../lib/utils'
+import { calculateDiscountedPrice, formatBookPrice, getCurrencySymbol, resolveBookPriceOffer, resolveCoverUrl } from '../lib/utils'
 import { useSettings } from '../contexts/settingsContextCore'
 import { formatWeight } from '../contexts/settingsUtils'
 import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
@@ -42,8 +42,8 @@ interface BookCardProps {
   globalDiscount: number
   condition?: 'new' | 'used'
   isSold?: boolean
-  /** When provided, an "Add to cart" button is shown. Call with book id on click. */
-  onAddToCart?: (bookId: string) => void
+  /** When provided, an "Add to cart" button is shown. The second argument is the currency the book is sold in. */
+  onAddToCart?: (bookId: string, currencyCode?: string) => void
   /** When true, show loading state on the Add to cart button. */
   isAddingToCart?: boolean
   /** When true, show the Add to cart button as green (in cart). */
@@ -95,13 +95,15 @@ export function BookCard({
   const { currencyCode } = useCurrencyPreference()
   const [useFallbackCover, setUseFallbackCover] = useState(false)
 
-  const selectedPrice = getBookPriceForCurrency(price, prices, defaultCurrencyCode, currencyCode)
-  const priceAvailable = selectedPrice !== null
+  const offer = resolveBookPriceOffer(price, prices, defaultCurrencyCode, currencyCode)
+  const selectedPrice = offer?.amount ?? null
+  const priceAvailable = offer !== null
+  const offerCurrency = offer?.currencyCode ?? currencyCode
   const { finalPrice, discountUsed, isSpecial } = selectedPrice !== null
     ? calculateDiscountedPrice(selectedPrice, discountPercent, globalDiscount)
     : { finalPrice: 0, discountUsed: 0, isSpecial: false }
   const selectedCurrencySymbol = getCurrencySymbol(
-    currencyCode,
+    offerCurrency,
     currencyOptions,
     currencySymbol,
     defaultCurrencyCode,
@@ -178,11 +180,14 @@ export function BookCard({
           {priceAvailable ? (
             <>
               {discountUsed > 0 && (
-                <span className="original-price">{formatBookPrice(selectedPrice, selectedCurrencySymbol, currencyCode)}</span>
+                <span className="original-price">{formatBookPrice(offer.amount, selectedCurrencySymbol, offerCurrency)}</span>
               )}
               <span className="discounted-price">
-                {formatBookPrice(finalPrice, selectedCurrencySymbol, currencyCode)}
+                {formatBookPrice(finalPrice, selectedCurrencySymbol, offerCurrency)}
               </span>
+              {offer?.usingAlternate && (
+                <span className="text-xs text-slate-500">{t('bookDetail.pricedIn', { currency: offerCurrency })}</span>
+              )}
             </>
           ) : (
             <span className="text-sm text-slate-500">{t('bookDetail.currencyUnavailable', 'Not offered in this currency')}</span>
@@ -237,7 +242,7 @@ export function BookCard({
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            onAddToCart(id)
+            onAddToCart(id, offerCurrency)
           }}
           disabled={isAddingToCart || !priceAvailable}
           style={{ cursor: isAddingToCart ? 'wait' : priceAvailable ? 'pointer' : 'not-allowed' }}

@@ -6,7 +6,7 @@ import { books, cart } from '../lib/api'
 import { useAuth } from '../contexts/authContextCore'
 import { useSettings } from '../contexts/settingsContextCore'
 import { formatWeight } from '../contexts/settingsUtils'
-import { calculateDiscountedPrice, categoryDisplayName, formatBookPrice, getBookPriceForCurrency, getCurrencySymbol, resolveCoverUrl, getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { calculateDiscountedPrice, categoryDisplayName, formatBookPrice, getCurrencySymbol, resolveBookPriceOffer, resolveCoverUrl, getPublisherEntries, getWarehouseId } from '../lib/utils'
 import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
 
 const InfoRow = ({ label, value, alwaysShow }: { label: string; value: React.ReactNode; alwaysShow?: boolean }) => {
@@ -55,7 +55,12 @@ export function BookDetail() {
       return
     }
     try {
-      await cart.addItem(id!, 1, currencyCode)
+      const current = data?.data
+      const defaultCode = current?.publisher?.public_settings?.default_currency_code ?? 'USD'
+      const currentOffer = current
+        ? resolveBookPriceOffer(current.price, current.prices, defaultCode, currencyCode)
+        : null
+      await cart.addItem(id!, 1, currentOffer?.currencyCode ?? currencyCode)
       navigate('/cart')
     } catch {
       alert(t('common.error'))
@@ -67,9 +72,11 @@ export function BookDetail() {
 
   const book = data.data
   const defaultCurrencyCode = book.publisher?.public_settings?.default_currency_code ?? 'USD'
-  const selectedPrice = getBookPriceForCurrency(book.price, book.prices, defaultCurrencyCode, currencyCode)
+  const offer = resolveBookPriceOffer(book.price, book.prices, defaultCurrencyCode, currencyCode)
+  const selectedPrice = offer?.amount ?? null
+  const offerCurrency = offer?.currencyCode ?? currencyCode
   const currencySymbol = getCurrencySymbol(
-    currencyCode,
+    offerCurrency,
     book.publisher?.public_settings?.currencies,
     book.publisher?.public_settings?.currency_symbol,
     defaultCurrencyCode,
@@ -152,16 +159,21 @@ export function BookDetail() {
             )}
           </div>
           <div className="flex items-baseline gap-3 mb-6">
-            {discountUsed > 0 && (
+            {discountUsed > 0 && selectedPrice !== null && (
               <span className="text-xl line-through" style={{ color: 'var(--color-text-muted)' }}>
-                {formatBookPrice(selectedPrice ?? 0, currencySymbol, currencyCode)}
+                {formatBookPrice(selectedPrice, currencySymbol, offerCurrency)}
               </span>
             )}
             <span className="text-3xl font-bold" style={{ color: 'var(--color-primary)' }}>
               {selectedPrice === null
                 ? t('bookDetail.currencyUnavailable', 'Not offered in this currency')
-                : formatBookPrice(finalPrice, currencySymbol, currencyCode)}
+                : formatBookPrice(finalPrice, currencySymbol, offerCurrency)}
             </span>
+            {offer?.usingAlternate && (
+              <span className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
+                  {t('bookDetail.pricedIn', { currency: offerCurrency })}
+              </span>
+            )}
             {discountUsed > 0 && (
               <span
                 className="px-2 py-1 rounded text-sm font-bold"

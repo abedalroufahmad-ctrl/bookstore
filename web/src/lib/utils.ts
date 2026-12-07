@@ -268,16 +268,60 @@ export function formatBookPrice(price: number, currencySymbol?: string, currency
   return `${symbol}${separator}${price.toFixed(fractionDigits)}`
 }
 
+export type BookPriceOffer = {
+  amount: number
+  currencyCode: string
+  usingAlternate: boolean
+}
+
+function amountInCurrency(
+  price: number,
+  prices: Record<string, number> | undefined,
+  defaultCurrencyCode: string,
+  currencyCode: string,
+): number | null {
+  const explicit = prices?.[currencyCode]
+  if (typeof explicit === 'number' && Number.isFinite(explicit)) return explicit
+  if (currencyCode === defaultCurrencyCode && Number.isFinite(price)) return price
+  return null
+}
+
+/** Price in the shopper currency, or in another currency the book is actually sold in. */
+export function resolveBookPriceOffer(
+  price: number,
+  prices: Record<string, number> | undefined,
+  defaultCurrencyCode: string | undefined,
+  currencyCode: string,
+): BookPriceOffer | null {
+  const preferred = currencyCode.toUpperCase()
+  const fallbackCode = (defaultCurrencyCode || 'USD').toUpperCase()
+  const normalizedPrices = Object.fromEntries(
+    Object.entries(prices ?? {}).map(([code, value]) => [code.toUpperCase(), value]),
+  )
+  const preferredAmount = amountInCurrency(price, normalizedPrices, fallbackCode, preferred)
+  if (preferredAmount != null) {
+    return { amount: preferredAmount, currencyCode: preferred, usingAlternate: false }
+  }
+  const fallbackAmount = amountInCurrency(price, normalizedPrices, fallbackCode, fallbackCode)
+  if (fallbackAmount != null) {
+    return { amount: fallbackAmount, currencyCode: fallbackCode, usingAlternate: true }
+  }
+  for (const [code, value] of Object.entries(normalizedPrices)) {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return { amount: value, currencyCode: code, usingAlternate: code !== preferred }
+    }
+  }
+  return null
+}
+
 export function getBookPriceForCurrency(
   price: number,
   prices: Record<string, number> | undefined,
   defaultCurrencyCode: string | undefined,
   currencyCode: string,
 ): number | null {
-  const explicitPrice = prices?.[currencyCode]
-  if (typeof explicitPrice === 'number' && Number.isFinite(explicitPrice)) return explicitPrice
-
-  return currencyCode === (defaultCurrencyCode || 'USD') ? price : null
+  const offer = resolveBookPriceOffer(price, prices, defaultCurrencyCode, currencyCode)
+  return offer && !offer.usingAlternate ? offer.amount : null
 }
 
 export function getCurrencySymbol(

@@ -75,8 +75,10 @@ class BookCard extends StatelessWidget {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final currencyCode = context.watch<CurrencyProvider>().currencyCode;
-    final selectedPrice = book.priceForCurrency(currencyCode);
-    final priceSymbol = book.symbolForCurrency(currencyCode);
+    final offer = book.offerForCurrency(currencyCode);
+    final selectedPrice = offer?.amount;
+    final offerCurrency = offer?.currencyCode ?? currencyCode;
+    final priceSymbol = book.symbolForCurrency(offerCurrency);
     final bookDiscount = (book.discountPercent ?? 0).toDouble();
     final finalDiscount = selectedPrice == null
         ? 0.0
@@ -240,12 +242,24 @@ class BookCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                if (offer?.usingAlternate == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      AppLocalizations.of(context).pricedIn(offerCurrency),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 10,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ),
                 if (!book.isSold &&
                     selectedPrice != null &&
                     context.watch<AuthProvider>().userType != UserType.employee)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: _AddToCartButton(bookId: book.id),
+                    child: _AddToCartButton(bookId: book.id, currencyCode: offerCurrency),
                   ),
                 if (book.displayPublishers.isNotEmpty)
                   Padding(
@@ -343,8 +357,9 @@ class BookCard extends StatelessWidget {
 
 class _AddToCartButton extends StatefulWidget {
   final String bookId;
+  final String currencyCode;
 
-  const _AddToCartButton({required this.bookId});
+  const _AddToCartButton({required this.bookId, required this.currencyCode});
 
   @override
   State<_AddToCartButton> createState() => _AddToCartButtonState();
@@ -361,10 +376,9 @@ class _AddToCartButtonState extends State<_AddToCartButton> {
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _adding = true);
-    final currencyCode = context.read<CurrencyProvider>().currencyCode;
     final res = await ApiService.instance.addToCart(
       widget.bookId,
-      currencyCode: currencyCode,
+      currencyCode: widget.currencyCode,
     );
     if (!mounted) return;
     setState(() => _adding = false);

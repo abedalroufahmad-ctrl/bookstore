@@ -14,7 +14,8 @@ export function useAddToCart() {
   const { currencyCode } = useCurrencyPreference()
 
   const addToCartMutation = useMutation({
-    mutationFn: (bookId: string) => cart.addItem(bookId, 1, currencyCode),
+    mutationFn: ({ bookId, itemCurrency }: { bookId: string; itemCurrency?: string }) =>
+      cart.addItem(bookId, 1, itemCurrency ?? currencyCode),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
   })
 
@@ -29,12 +30,12 @@ export function useAddToCart() {
 
   const cartBookIds = (cartData?.data?.items ?? []).map((item: { book_id: string }) => item.book_id)
 
-  const handleAddToCart = userType === 'employee' ? undefined : (bookId: string) => {
+  const handleAddToCart = userType === 'employee' ? undefined : (bookId: string, itemCurrency?: string) => {
     if (userType !== 'customer') {
       navigate('/login')
       return
     }
-    addToCartMutation.mutate(bookId, {
+    addToCartMutation.mutate({ bookId, itemCurrency }, {
       onError: (err: unknown) => {
         if (axios.isAxiosError(err) && err.response?.status === 401) {
           navigate('/login')
@@ -50,7 +51,8 @@ export function useAddToCart() {
 
   return {
     handleAddToCart,
-    isAddingToCart: (bookId: string) => addToCartMutation.isPending && addToCartMutation.variables === bookId,
+    isAddingToCart: (bookId: string) =>
+      addToCartMutation.isPending && addToCartMutation.variables?.bookId === bookId,
     isInCart: (bookId: string) => cartBookIds.includes(bookId),
   }
 }

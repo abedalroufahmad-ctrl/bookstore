@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Domain\Auth\Enums\UserRole;
 use App\Domain\Cart\Interfaces\CartServiceInterface;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Interfaces\OrderRepositoryInterface;
@@ -10,6 +11,7 @@ use App\Domain\Order\Interfaces\StockServiceInterface;
 use App\Infrastructure\Repositories\Mongo\PaymentRepository;
 use App\Models\Book;
 use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Setting;
@@ -193,6 +195,7 @@ class OrderService extends BaseService implements OrderServiceInterface
 
                     $order = $this->orderRepository->create(array_merge([
                         'customer_id' => $customer->getKey(),
+                        'employee_id' => $this->shippingEmployeeIdForWarehouse((string) $warehouseId),
                         'warehouse_id' => $warehouseId,
                         'items' => $items,
                         'status' => OrderStatus::PendingWarehouseReview->value,
@@ -473,6 +476,27 @@ class OrderService extends BaseService implements OrderServiceInterface
         $fee = is_numeric($raw) ? (float) $raw : 0.0;
 
         return max(0.0, CurrencyAmount::round($fee, $currencyCode));
+    }
+
+    /**
+     * Shipping staff who cover this warehouse. If none do, the first shipping employee.
+     */
+    private function shippingEmployeeIdForWarehouse(string $warehouseId): ?string
+    {
+        $employees = Employee::query()
+            ->where('role', UserRole::Shipping->value)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($employees as $employee) {
+            if ($employee->managesWarehouse($warehouseId)) {
+                return (string) $employee->getKey();
+            }
+        }
+
+        $fallback = $employees->first();
+
+        return $fallback ? (string) $fallback->getKey() : null;
     }
 
     public function assignOrder(Order $order, string $employeeId, ?string $warehouseId = null): Order

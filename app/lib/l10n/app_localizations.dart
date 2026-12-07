@@ -149,6 +149,8 @@ class AppLocalizations {
   String get bookCategory => _s('التصنيف', 'Category');
   String get bookCurrencyUnavailable =>
       _s('غير متاح بهذه العملة', 'Not offered in this currency');
+  String pricedIn(String currency) =>
+      _s('السعر بعملة $currency', 'Priced in $currency');
   String get bookIsbn => _s('رقم ISBN', 'ISBN');
   String get bookPublisher => _s('الناشر', 'Publisher');
   String get bookYear => _s('السنة', 'Year');

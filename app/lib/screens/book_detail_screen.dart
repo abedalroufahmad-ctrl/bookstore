@@ -94,10 +94,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     }
     final t = AppLocalizations.of(context);
     final currencyCode = context.read<CurrencyProvider>().currencyCode;
+    final offer = _book!.offerForCurrency(currencyCode);
     final res = await ApiService.instance.addToCart(
       _book!.id,
       quantity: _qty,
-      currencyCode: currencyCode,
+      currencyCode: offer?.currencyCode ?? currencyCode,
     );
     if (!mounted) return;
     if (res.success) {
@@ -121,8 +122,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final t = AppLocalizations.of(context);
     final b = _book!;
     final currencyCode = context.watch<CurrencyProvider>().currencyCode;
-    final selectedPrice = b.priceForCurrency(currencyCode);
-    final priceSymbol = b.symbolForCurrency(currencyCode);
+    final offer = b.offerForCurrency(currencyCode);
+    final selectedPrice = offer?.amount;
+    final offerCurrency = offer?.currencyCode ?? currencyCode;
+    final priceSymbol = b.symbolForCurrency(offerCurrency);
     final bookDiscount = (b.discountPercent ?? 0).toDouble();
     final finalDiscount = selectedPrice == null
         ? 0.0
@@ -154,7 +157,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   )
-                : Row(
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
               children: [
                 Text(
                   formatBookPrice(discountedPrice!, priceSymbol),
@@ -186,7 +192,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                 ],
               ],
-            ),
+                      ),
+                      if (offer?.usingAlternate == true)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            t.pricedIn(offerCurrency),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
             _buildAuthorsRow(t.bookAuthors, b.displayAuthors, t.notSet),
             if (b.category != null)
               _buildCategoryRow(t.bookCategory, b.category!),
