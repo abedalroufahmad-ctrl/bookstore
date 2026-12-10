@@ -245,6 +245,9 @@
     "saved": "Saved successfully",
     "book": "Book",
     "switchLanguage": "Switch language",
+    "switchTheme": "Switch light and dark mode",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
     "sizePlaceholder": "e.g. 8.5x11",
     "urlPlaceholder": "https://...",
     "unknown": "Unknown"

@@ -81,9 +81,7 @@ Bookstore — cPanel upload package (MySQL / api2)
 Rebuild: ./scripts/build-online-package.sh from the dev repo.
 EOF
 
-if [[ ! -L "$PUBLIC/storage" ]] && [[ ! -e "$PUBLIC/storage" ]]; then
-  ln -sfn ../laravel/storage/app/public "$PUBLIC/storage"
-fi
+ln -sfn ../laravel/storage/app/public "$PUBLIC/storage"
 
 echo "==> Strip cached config from deploy bundle"
 rm -f "$LARAVEL/bootstrap/cache/"*.php

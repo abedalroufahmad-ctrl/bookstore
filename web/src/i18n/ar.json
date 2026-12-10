@@ -245,6 +245,9 @@
     "saved": "تم الحفظ بنجاح",
     "book": "كتاب",
     "switchLanguage": "تبديل اللغة",
+    "switchTheme": "تبديل الوضع الفاتح والداكن",
+    "lightMode": "الوضع الفاتح",
+    "darkMode": "الوضع الداكن",
     "sizePlaceholder": "مثال: 8.5×11",
     "urlPlaceholder": "https://...",
     "unknown": "غير معروف"
