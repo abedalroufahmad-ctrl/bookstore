@@ -195,70 +195,59 @@ export function HomePage() {
 
             {/* Center - Hero + Content */}
             <main className="home-center">
-                {/* Hero Banner - blue/purple gradient like image */}
-                <div className="hero-banner-mic">
-                    <div className="hero-banner-mic-content">
-                        <h1 className="hero-banner-mic-title">{t('home.heroTitle')}</h1>
-                        <ul className="hero-banner-mic-bullets">
-                            <li>{t('home.heroBullet1')}</li>
-                            <li>{t('home.heroBullet2')}</li>
-                            <li>{t('home.heroBullet3')}</li>
-                        </ul>
-                        <Link
-                            to="/books"
-                            className="hero-banner-mic-cta"
-                            style={{ textDecoration: 'none' }}
-                        >
-                            {t('home.heroCta')}
+                <section className="home-hero">
+                    <p className="home-eyebrow">{t('nav.bookStore')}</p>
+                    <h1>
+                        <span>{t('home.heroLine1')}</span>
+                        <span>{t('home.heroLine2')}</span>
+                        <span>{t('home.heroLine3')}</span>
+                    </h1>
+                    <p className="home-hero-lead">{t('home.heroSubtitle')}</p>
+                    <div className="home-hero-actions">
+                        <Link to="/books" className="header-cta">{t('home.browseBooks')}</Link>
+                        <Link to="/categories" className="home-hero-secondary">{t('home.categories')}</Link>
+                    </div>
+                </section>
+
+                <section className="home-block">
+                    <p className="home-eyebrow">{t('home.chooseEyebrow')}</p>
+                    <h2 className="home-block-title">{t('home.chooseTitle')}</h2>
+                    <p className="home-block-lead">{t('home.chooseLead')}</p>
+                    <div className="chooser-grid">
+                        <Link to="/books" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseBooksWho')}</span>
+                            <span className="chooser-card__product">{t('nav.books')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseBooksHint')}</span>
+                        </Link>
+                        <Link to="/authors" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseAuthorsWho')}</span>
+                            <span className="chooser-card__product">{t('nav.authors')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseAuthorsHint')}</span>
+                        </Link>
+                        <Link to="/categories" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseCategoriesWho')}</span>
+                            <span className="chooser-card__product">{t('nav.categories')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseCategoriesHint')}</span>
+                        </Link>
+                        <Link to="/publishers" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.choosePublishersWho')}</span>
+                            <span className="chooser-card__product">{t('nav.publishers')}</span>
+                            <span className="chooser-card__hint">{t('home.choosePublishersHint')}</span>
+                        </Link>
+                        <Link to="/warehouses" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseWarehousesWho')}</span>
+                            <span className="chooser-card__product">{t('nav.warehouses')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseWarehousesHint')}</span>
                         </Link>
                     </div>
-                </div>
+                </section>
 
-                <HomeAdvertisements />
-
-                {/* Feature cards */}
-                <div className="home-feature-cards">
-                    <Link
-                        to="/books"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">📚</div>
-                        <div className="home-feature-card-title">{t('home.browseBooks')}</div>
-                    </Link>
-                    <Link
-                        to="/authors"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">✍️</div>
-                        <div className="home-feature-card-title">{t('home.topAuthors')}</div>
-                    </Link>
-                    <Link
-                        to="/categories"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">📂</div>
-                        <div className="home-feature-card-title">{t('home.categories')}</div>
-                    </Link>
-                    <Link
-                        to="/publishers"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">🏛️</div>
-                        <div className="home-feature-card-title">{t('nav.publishers')}</div>
-                    </Link>
-                    <Link
-                        to="/warehouses"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">🏭</div>
-                        <div className="home-feature-card-title">{t('nav.warehouses')}</div>
-                    </Link>
-                </div>
+                <section className="home-block">
+                    <p className="home-eyebrow">{t('home.spotlightEyebrow')}</p>
+                    <h2 className="home-block-title">{t('home.spotlightTitle')}</h2>
+                    <p className="home-block-lead">{t('home.spotlightLead')}</p>
+                    <HomeAdvertisements />
+                </section>
 
                 {/* Featured Books */}
                 <div className="home-section">

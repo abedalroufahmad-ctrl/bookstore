@@ -33,31 +33,42 @@ export function HomeAdvertisements() {
 
   const items = Array.isArray(data) ? data : []
   if (items.length === 0) return null
+  const english = i18n.language.startsWith('en')
+  const kindName = (kind: Advertisement['kind']) =>
+    kind === 'book' ? (english ? 'Book' : 'كتاب')
+      : kind === 'news' ? (english ? 'News' : 'خبر')
+        : (english ? 'Service' : 'خدمة')
 
   return (
-    <div className="home-promos">
-      {items.map((ad) => {
+    <div className="product-rows">
+      {items.map((ad, index) => {
         const title = pick(i18n.language, ad.title, ad.title_en)
         const eyebrow = pick(i18n.language, ad.eyebrow, ad.eyebrow_en)
         const description = pick(i18n.language, ad.description, ad.description_en)
-        const cta = pick(i18n.language, ad.cta_label, ad.cta_label_en) || (i18n.language.startsWith('en') ? 'View' : 'عرض')
+        const cta = pick(i18n.language, ad.cta_label, ad.cta_label_en) || (english ? 'View' : 'عرض')
         const href = destination(ad)
         const cover = resolveCoverUrl(ad.image || ad.book?.cover_image || ad.book?.cover_image_thumb || '')
         const external = /^https?:\/\//i.test(href)
+        const arrow = english ? '→' : '←'
         const action = href
           ? external
-            ? <a className="promo-cta" href={href} target="_blank" rel="noreferrer">{cta}</a>
-            : <Link className="promo-cta" to={href}>{cta}</Link>
+            ? <a className="product-row__cta" href={href} target="_blank" rel="noreferrer">{cta} <span aria-hidden>{arrow}</span></a>
+            : <Link className="product-row__cta" to={href}>{cta} <span aria-hidden>{arrow}</span></Link>
           : null
 
         return (
-          <section key={ad._id} className={`promo-band promo-band--${ad.kind}`}>
-            <div className="promo-copy">
-              {eyebrow && <p className="promo-kicker">{eyebrow}</p>}
-              <h2>{title}</h2>
-              {description && <p className="promo-lead">{description}</p>}
+          <article key={ad._id} className={`product-row product-row--${ad.kind}${index % 2 === 1 ? ' product-row--flip' : ''}`}>
+            <div className="product-row__content">
+              <div className="product-row__header">
+                <div className="product-row__name-block">
+                  <h3 className="product-row__name">{kindName(ad.kind)}</h3>
+                  {eyebrow && <span className="product-row__en-name">{eyebrow}</span>}
+                </div>
+              </div>
+              <p className="product-row__pitch">{title}</p>
+              {description && <p className="product-row__desc">{description}</p>}
               {lines(i18n.language, ad).length > 0 && (
-                <ul>
+                <ul className="product-row__features">
                   {lines(i18n.language, ad).map((line) => (
                     <li key={line}>{line}</li>
                   ))}
@@ -65,10 +76,10 @@ export function HomeAdvertisements() {
               )}
               {action}
             </div>
-            <div className="promo-stage" aria-hidden={!cover}>
-              {cover ? <img src={cover} alt="" /> : <div className="promo-stage-fallback">{title}</div>}
+            <div className="product-row__visual">
+              {cover ? <img src={cover} alt="" /> : <div className="product-row__fallback">{title}</div>}
             </div>
-          </section>
+          </article>
         )
       })}
     </div>
