@@ -40,7 +40,6 @@
     "notSet": "Not set"
   },
   "home": {
-    "heroTitle": "Your Comprehensive Book Store",
     "heroLine1": "Your store.",
     "heroLine2": "Your authors.",
     "heroLine3": "Your next book.",
@@ -61,28 +60,14 @@
     "spotlightEyebrow": "On the storefront",
     "spotlightTitle": "Books, news, and offers.",
     "spotlightLead": "Each item stands on its own: a book, a news note, or a service.",
-    "heroBullet1": "Browse thousands of books across all categories",
-    "heroBullet2": "Discover new authors and bestsellers",
-    "heroBullet3": "Special discounts on selected titles",
-    "heroCta": "Start Now",
-    "allCategories": "All Categories",
-    "moreCategories": "More Categories",
-    "youMightLike": "You might like",
     "featuredBooks": "Featured Books",
     "categories": "Categories",
-    "authors": "Authors",
     "newestBooks": "Newest Books",
-    "viewAll": "View All →",
     "noBooks": "No books available. Add some from the admin panel.",
     "loading": "Loading...",
     "loadError": "Failed to load books. Please try again.",
     "searchPlaceholder": "Tell us what you are looking for",
-    "browseBooks": "Browse Books",
-    "topAuthors": "Top Authors",
-    "booksCount": "{{count}} books",
-    "categoriesCount": "{{count}} categories",
-    "viewAllWarehouses": "All warehouses",
-    "viewAllPublishers": "All publishers"
+    "browseBooks": "Browse Books"
   },
   "books": {
     "title": "Books",

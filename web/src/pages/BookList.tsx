@@ -13,7 +13,7 @@ import {
 } from '../lib/api'
 import { BookCard } from '../components/BookCard'
 import { categoryDisplayName } from '../lib/utils'
-import { type BookConditionFilterValue } from '../components/BookConditionFilter'
+type BookConditionFilterValue = '' | 'new' | 'used'
 import { Pagination } from '../components/Pagination'
 import { useSettings } from '../contexts/settingsContextCore'
 import { catalogGridStyle } from '../contexts/settingsUtils'
