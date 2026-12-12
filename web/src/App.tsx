@@ -36,6 +36,7 @@ import {
   PublisherList,
   PublisherBooks,
   AdminSettings,
+  AdminAdvertisements,
   PublisherSettings,
   AdminCountries,
   AdminReportsBooksWithoutCover,
@@ -263,6 +264,14 @@ function AppRoutes() {
           element={
             <AdminRoute>
               <AdminWarehouseBooksAdmin />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="admin/advertisements"
+          element={
+            <AdminRoute>
+              <AdminAdvertisements />
             </AdminRoute>
           }
         />

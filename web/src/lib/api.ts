@@ -97,6 +97,33 @@ export const settings = {
   get: () => api.get<ApiResponse<Record<string, unknown>>>('/settings'),
 }
 
+export interface Advertisement {
+  _id: string
+  kind: 'book' | 'news' | 'service'
+  eyebrow?: string | null
+  eyebrow_en?: string | null
+  title: string
+  title_en?: string | null
+  description?: string | null
+  description_en?: string | null
+  bullets?: string[]
+  bullets_en?: string[]
+  cta_label?: string | null
+  cta_label_en?: string | null
+  link_url?: string | null
+  book_id?: string | null
+  image?: string | null
+  is_active: boolean
+  sort_order: number
+  book?: { _id: string; title: string; cover_image?: string | null; cover_image_thumb?: string | null } | null
+}
+
+export type AdvertisementInput = Omit<Advertisement, '_id' | 'book'>
+
+export const advertisements = {
+  list: () => api.get<ApiResponse<Advertisement[]>>('/advertisements'),
+}
+
 export const auth = {
   customerLogin: (email: string, password: string, rememberMe = false) =>
     api.post<ApiResponse<{ customer: Customer; token: string }>>('/customers/login', {
@@ -425,6 +452,21 @@ export const admin = {
       if (params?.warehouse_id) query.warehouse_id = params.warehouse_id
       if (params?.timezone) query.timezone = params.timezone
       return api.get<ApiResponse<PosReportResponse>>('/admin/pos/reports', { params: query })
+    },
+  },
+  advertisements: {
+    list: () => api.get<ApiResponse<Advertisement[]>>('/admin/advertisements'),
+    create: (data: AdvertisementInput) =>
+      api.post<ApiResponse<Advertisement>>('/admin/advertisements', data),
+    update: (id: string, data: AdvertisementInput) =>
+      api.put<ApiResponse<Advertisement>>(`/admin/advertisements/${id}`, data),
+    delete: (id: string) => api.delete<ApiResponse<null>>(`/admin/advertisements/${id}`),
+    uploadImage: (file: File) => {
+      const form = new FormData()
+      form.append('image', file)
+      return api.post<ApiResponse<{ image: string }>>('/admin/advertisements/image', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
     },
   },
 }

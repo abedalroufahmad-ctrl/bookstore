@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { books as booksApi, warehousesPublic as warehousesApi, publishersPublic as publishersApi, categories as categoriesApi } from '../lib/api'
 import { resolveCoverUrl, getPublisherEntries, hasCover, resolveBookPriceOffer, getCurrencySymbol } from '../lib/utils'
 import { BookCarousel } from '../components/BookCarousel'
+import { HomeAdvertisements } from '../components/HomeAdvertisements'
 import { useSettings } from '../contexts/settingsContextCore'
 import { formatBookPrice } from '../lib/utils'
 import type { Book, Warehouse, Publisher } from '../lib/api'
@@ -212,6 +213,8 @@ export function HomePage() {
                         </Link>
                     </div>
                 </div>
+
+                <HomeAdvertisements />
 
                 {/* Feature cards */}
                 <div className="home-feature-cards">

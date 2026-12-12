@@ -112,6 +112,15 @@ export function AdminDashboard() {
             <p className="text-sm text-slate-500 mt-1">{t('admin.manageCustomers')}</p>
           </Link>
         )}
+        {isManager && (
+          <Link
+            to="/admin/advertisements"
+            className="block p-6 bg-white rounded-lg border border-slate-200 hover:shadow-md hover:border-navy-300 transition"
+          >
+            <h2 className="font-semibold text-navy-900">{t('admin.ads.title')}</h2>
+            <p className="text-sm text-slate-500 mt-1">{t('admin.ads.hint')}</p>
+          </Link>
+        )}
         {!isScopedWarehouseUser && (
           <Link
             to="/admin/settings"

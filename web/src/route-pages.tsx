@@ -60,6 +60,9 @@ export const AdminPublishers = lazy(() =>
 export const AdminWarehouses = lazy(() =>
   import('./pages/AdminWarehouses').then((m) => ({ default: m.AdminWarehouses })),
 )
+export const AdminAdvertisements = lazy(() =>
+  import('./pages/AdminAdvertisements').then((m) => ({ default: m.AdminAdvertisements })),
+)
 export const AdminSettings = lazy(() =>
   import('./pages/AdminSettings').then((m) => ({ default: m.AdminSettings })),
 )
