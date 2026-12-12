@@ -1,13 +1,80 @@
-import { Suspense } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useAuth } from '../contexts/AuthContext'
+import { useAuth } from '../contexts/authContextCore'
+import { publishersPublic, type CurrencyOption } from '../lib/api'
+import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
 import { SearchBox } from './SearchBox'
+
+const THEME_KEY = 'bookstore-theme'
+
+function applyTheme(theme: 'light' | 'dark') {
+  document.documentElement.classList.toggle('light', theme === 'light')
+  document.documentElement.classList.toggle('dark', theme === 'dark')
+  document.documentElement.style.colorScheme = theme
+  localStorage.setItem(THEME_KEY, theme)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f8fafc' : '#07111F')
+}
+
+function ThemeToggle() {
+  const { t } = useTranslation()
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    document.documentElement.classList.contains('light') ? 'light' : 'dark',
+  )
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    applyTheme(next)
+    setTheme(next)
+  }
+
+  const label = theme === 'dark' ? t('common.lightMode') : t('common.darkMode')
+
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="theme-toggle-btn"
+      title={t('common.switchTheme')}
+      aria-label={label}
+    >
+      <span aria-hidden>{theme === 'dark' ? '☀' : '☾'}</span>
+    </button>
+  )
+}
 
 export function Layout() {
   const { user, userType, logout } = useAuth()
   const { t, i18n } = useTranslation()
   const location = useLocation()
+  const { currencyCode, setCurrencyCode } = useCurrencyPreference()
+  const { data: publisherData } = useQuery({
+    queryKey: ['public-currency-options'],
+    queryFn: async () => {
+      const response = await publishersPublic.list({ per_page: 100 })
+      return response.data.data
+    },
+    staleTime: 300_000,
+  })
+  const currencyOptions = useMemo(() => {
+    const options = new Map<string, CurrencyOption>()
+    for (const publisher of publisherData?.data ?? []) {
+      const settings = publisher.public_settings
+      const currencies = settings?.currencies ?? []
+      for (const currency of currencies) {
+        if (/^[A-Z]{3}$/.test(currency.code)) options.set(currency.code, currency)
+      }
+      if (currencies.length === 0) {
+        options.set('USD', { code: 'USD', name: 'US Dollar', symbol: settings?.currency_symbol || '$' })
+      }
+    }
+    if (options.size === 0) options.set('USD', { code: 'USD', name: 'US Dollar', symbol: '$' })
+    if (!options.has(currencyCode)) {
+      options.set(currencyCode, { code: currencyCode, name: currencyCode, symbol: currencyCode })
+    }
+    return [...options.values()].sort((a, b) => a.code.localeCompare(b.code))
+  }, [currencyCode, publisherData])
   const isHomePage = location.pathname === '/'
   const isBooksPage = location.pathname === '/books' || location.pathname.startsWith('/books/')
   const isDirectSales = userType === 'employee' && user?.role === 'direct_sales'
@@ -19,6 +86,22 @@ export function Layout() {
 
   const navLinks = (
     <>
+      <label className="flex items-center gap-1 text-sm" style={{ color: 'var(--color-text-muted)' }}>
+        <span>{t('common.currency', 'Currency')}</span>
+        <select
+          value={currencyCode}
+          onChange={(event) => setCurrencyCode(event.target.value)}
+          aria-label={t('common.currency', 'Currency')}
+          className="px-2 py-1 rounded border"
+          style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }}
+        >
+          {currencyOptions.map((currency) => (
+            <option key={currency.code} value={currency.code}>
+              {currency.code} · {currency.symbol}
+            </option>
+          ))}
+        </select>
+      </label>
       <Link to="/books" className="text-sm py-2 font-medium hover:opacity-80" style={{ color: 'var(--color-text)' }}>{t('nav.books')}</Link>
       <Link to="/authors" className="text-sm py-2 font-medium hover:opacity-80" style={{ color: 'var(--color-text)' }}>{t('nav.authors')}</Link>
       <Link to="/categories" className="text-sm py-2 font-medium hover:opacity-80" style={{ color: 'var(--color-text)' }}>{t('nav.categories')}</Link>
@@ -50,8 +133,8 @@ export function Layout() {
       ) : (
         <span className="flex items-center gap-2">
           <span
-            className="w-9 h-9 rounded-full flex items-center justify-center text-white text-sm font-bold"
-            style={{ background: 'var(--color-primary)' }}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold"
+            style={{ background: 'var(--color-primary)', color: 'var(--color-on-primary)' }}
             aria-hidden
           >
             {(user.name || '?').charAt(0).toUpperCase()}
@@ -77,6 +160,7 @@ export function Layout() {
           <span className="hidden sm:inline">{t('nav.cart')}</span>
         </Link>
       )}
+      <ThemeToggle />
       <button
         onClick={toggleLang}
         title={t('common.switchLanguage')}
@@ -112,6 +196,7 @@ export function Layout() {
                     </button>
                   </span>
                 )}
+                <ThemeToggle />
                 <button onClick={toggleLang} title={t('common.switchLanguage')} className="px-2 py-1 rounded text-xs font-bold border" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}>
                   {i18n.language === 'ar' ? 'EN' : 'عربي'}
                 </button>
@@ -126,8 +211,8 @@ export function Layout() {
                   style={{ color: 'var(--color-primary)' }}
                 >
                   <span
-                    className="w-10 h-10 rounded-lg flex items-center justify-center text-white text-xl font-bold"
-                    style={{ background: 'var(--color-primary)' }}
+                    className="w-10 h-10 rounded-lg flex items-center justify-center text-xl font-bold"
+                    style={{ background: 'var(--color-primary)', color: 'var(--color-on-primary)' }}
                   >
                     B
                   </span>
@@ -175,6 +260,7 @@ export function Layout() {
                 {userType === 'customer' && (
                   <Link to="/cart" className="header-cart-link">{t('nav.cart')}</Link>
                 )}
+                <ThemeToggle />
                 <button onClick={toggleLang} title={t('common.switchLanguage')} className="px-2 py-1 rounded text-xs font-bold border" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}>
                   {i18n.language === 'ar' ? 'EN' : 'عربي'}
                 </button>

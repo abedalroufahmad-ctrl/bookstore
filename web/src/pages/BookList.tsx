@@ -12,9 +12,11 @@ import {
   type Publisher,
 } from '../lib/api'
 import { BookCard } from '../components/BookCard'
+import { categoryDisplayName } from '../lib/utils'
 import { type BookConditionFilterValue } from '../components/BookConditionFilter'
 import { Pagination } from '../components/Pagination'
-import { catalogGridStyle, useSettings } from '../contexts/SettingsContext'
+import { useSettings } from '../contexts/settingsContextCore'
+import { catalogGridStyle } from '../contexts/settingsUtils'
 import { useAddToCart } from '../hooks/useAddToCart'
 import { getPublisherEntries, getWarehouseId } from '../lib/utils'
 
@@ -34,20 +36,7 @@ function extractList<T>(data: unknown): T[] {
 }
 
 function categoryLabel(c: Category, lang?: string) {
-  const title =
-    lang?.startsWith('ar') && c.subject_title_ar
-      ? c.subject_title_ar
-      : c.subject_title_en
-  return title || c.dewey_code
-}
-
-function bookCategoryName(book: {
-  category?: { subject_title_en?: string; subject_title_ar?: string; dewey_code?: string } | null
-}, lang?: string): string | null {
-  const c = book.category
-  if (!c) return null
-  if (lang?.startsWith('ar') && c.subject_title_ar) return c.subject_title_ar
-  return c.subject_title_en || c.dewey_code || null
+  return categoryDisplayName(c, lang) ?? c.dewey_code
 }
 
 type DraftFilters = {
@@ -329,20 +318,24 @@ export function BookList() {
         </div>
 
         <div className="books-grid" style={catalogGridStyle(settings.books.per_row)}>
-          {items.map((book: any) => (
+          {items.map((book) => (
             <BookCard
               key={book._id}
               id={book._id}
               title={book.title}
               price={book.price}
+              prices={book.prices}
+              defaultCurrencyCode={book.publisher?.public_settings?.default_currency_code}
+              currencyOptions={book.publisher?.public_settings?.currencies}
+              currencySymbol={book.publisher?.public_settings?.currency_symbol}
               coverImage={book.cover_image}
               coverImageThumb={book.cover_image_thumb}
-              authorName={book.authors?.map((a: any) => a.name).join('، ') || ''}
+              authorName={book.authors?.map((author) => author.name).join('، ') || ''}
               authors={book.authors}
               publishers={getPublisherEntries(book)}
               warehouseName={book.warehouse?.name}
               warehouseId={getWarehouseId(book)}
-              categoryName={bookCategoryName(book, i18n.language)}
+              categoryName={categoryDisplayName(book.category, i18n.language)}
               weight={book.weight}
               discountPercent={book.discount_percent}
               globalDiscount={settings.global_discount}

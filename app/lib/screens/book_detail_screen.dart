@@ -5,7 +5,9 @@ import '../api/api_service.dart';
 import '../config.dart';
 import '../models/book.dart';
 import '../providers/auth_provider.dart';
+import '../providers/currency_provider.dart';
 import '../utils/weight_format.dart';
+import '../utils/price_format.dart';
 
 import '../l10n/app_localizations.dart';
 
@@ -91,7 +93,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       return;
     }
     final t = AppLocalizations.of(context);
-    final res = await ApiService.instance.addToCart(_book!.id, quantity: _qty);
+    final currencyCode = context.read<CurrencyProvider>().currencyCode;
+    final offer = _book!.offerForCurrency(currencyCode);
+    final res = await ApiService.instance.addToCart(
+      _book!.id,
+      quantity: _qty,
+      currencyCode: offer?.currencyCode ?? currencyCode,
+    );
     if (!mounted) return;
     if (res.success) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,10 +121,18 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     }
     final t = AppLocalizations.of(context);
     final b = _book!;
-    final price = b.price;
+    final currencyCode = context.watch<CurrencyProvider>().currencyCode;
+    final offer = b.offerForCurrency(currencyCode);
+    final selectedPrice = offer?.amount;
+    final offerCurrency = offer?.currencyCode ?? currencyCode;
+    final priceSymbol = b.symbolForCurrency(offerCurrency);
     final bookDiscount = (b.discountPercent ?? 0).toDouble();
-    final finalDiscount = bookDiscount > 0 ? bookDiscount : _globalDiscount;
-    final discountedPrice = finalDiscount > 0 ? price * (1 - finalDiscount / 100) : price;
+    final finalDiscount = selectedPrice == null
+        ? 0.0
+        : (bookDiscount > 0 ? bookDiscount : _globalDiscount);
+    final discountedPrice = selectedPrice == null
+        ? null
+        : (finalDiscount > 0 ? selectedPrice * (1 - finalDiscount / 100) : selectedPrice);
 
     return Scaffold(
       appBar: AppBar(title: Text(b.title)),
@@ -134,10 +150,20 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
-            Row(
+            selectedPrice == null
+                ? Text(
+                    t.bookCurrencyUnavailable,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
               children: [
                 Text(
-                  '\$${discountedPrice.toStringAsFixed(2)}',
+                  formatBookPrice(discountedPrice!, priceSymbol),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.bold,
@@ -146,7 +172,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 if (finalDiscount > 0) ...[
                   const SizedBox(width: 8),
                   Text(
-                    '\$${price.toStringAsFixed(2)}',
+                    formatBookPrice(selectedPrice, priceSymbol),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                           decoration: TextDecoration.lineThrough,
@@ -166,7 +192,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                 ],
               ],
-            ),
+                      ),
+                      if (offer?.usingAlternate == true)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            t.pricedIn(offerCurrency),
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
             _buildAuthorsRow(t.bookAuthors, b.displayAuthors, t.notSet),
             if (b.category != null)
               _buildCategoryRow(t.bookCategory, b.category!),
@@ -216,6 +254,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ],
             const SizedBox(height: 24),
             if (b.isPurchasable &&
+                selectedPrice != null &&
                 context.watch<AuthProvider>().userType != UserType.employee) ...[
               Row(
                 children: [
@@ -488,9 +527,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   Widget _buildCategoryRow(String label, Category category) {
     final localeCode = Localizations.localeOf(context).languageCode;
-    final value = (localeCode == 'ar' && category.subjectTitleAr != null && category.subjectTitleAr!.isNotEmpty) 
-        ? category.subjectTitleAr! 
-        : (category.subjectTitleEn ?? category.deweyCode ?? '');
+    final value = category.displayTitle(localeCode);
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(

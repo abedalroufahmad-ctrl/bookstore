@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Http\Controllers\Api\Admin;
+
+use App\Http\Controllers\Api\BaseApiController;
+use App\Models\Advertisement;
+use App\Models\Book;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class AdvertisementController extends BaseApiController
+{
+    public function publicIndex(): JsonResponse
+    {
+        $ads = Advertisement::query()
+            ->with('book:id,title,cover_image,cover_image_thumb')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return $this->successResponse($ads->map(fn (Advertisement $ad) => $this->present($ad))->values());
+    }
+
+    public function index(): JsonResponse
+    {
+        $ads = Advertisement::query()
+            ->with('book:id,title,cover_image,cover_image_thumb')
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get();
+
+        return $this->successResponse($ads->map(fn (Advertisement $ad) => $this->present($ad))->values());
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = $this->validated($request);
+        $ad = Advertisement::query()->create($data);
+        $ad->load('book:id,title,cover_image,cover_image_thumb');
+
+        return $this->successResponse($this->present($ad), 'Created', 201);
+    }
+
+    public function update(Request $request, string $id): JsonResponse
+    {
+        $ad = Advertisement::query()->find($id);
+        if (! $ad) {
+            return $this->errorResponse('Advertisement not found', 404);
+        }
+
+        $ad->fill($this->validated($request, $ad));
+        $ad->save();
+        $ad->load('book:id,title,cover_image,cover_image_thumb');
+
+        return $this->successResponse($this->present($ad));
+    }
+
+    public function destroy(string $id): JsonResponse
+    {
+        $ad = Advertisement::query()->find($id);
+        if (! $ad) {
+            return $this->errorResponse('Advertisement not found', 404);
+        }
+        $ad->delete();
+
+        return $this->successResponse(null, 'Deleted');
+    }
+
+    public function uploadImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpeg,jpg,png,gif,webp', 'max:5120'],
+        ]);
+
+        $file = $request->file('image');
+        $ext = match (true) {
+            str_contains((string) $file->getMimeType(), 'png') => 'png',
+            str_contains((string) $file->getMimeType(), 'gif') => 'gif',
+            str_contains((string) $file->getMimeType(), 'webp') => 'webp',
+            default => 'jpg',
+        };
+        $path = $file->storeAs('advertisements', Str::uuid().'_'.time().'.'.$ext, 'public');
+
+        return $this->successResponse([
+            'image' => rtrim((string) config('app.url'), '/').'/storage/'.$path,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, ?Advertisement $existing = null): array
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['book', 'news', 'service'])],
+            'eyebrow' => ['nullable', 'string', 'max:80'],
+            'eyebrow_en' => ['nullable', 'string', 'max:80'],
+            'title' => ['required', 'string', 'max:180'],
+            'title_en' => ['nullable', 'string', 'max:180'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'description_en' => ['nullable', 'string', 'max:1000'],
+            'bullets' => ['nullable', 'array', 'max:8'],
+            'bullets.*' => ['nullable', 'string', 'max:180'],
+            'bullets_en' => ['nullable', 'array', 'max:8'],
+            'bullets_en.*' => ['nullable', 'string', 'max:180'],
+            'cta_label' => ['nullable', 'string', 'max:80'],
+            'cta_label_en' => ['nullable', 'string', 'max:80'],
+            'link_url' => ['nullable', 'string', 'max:500'],
+            'book_id' => ['nullable', 'integer', 'exists:books,id'],
+            'image' => ['nullable', 'string', 'max:500'],
+            'is_active' => ['sometimes', 'boolean'],
+            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:9999'],
+        ]);
+
+        $data['bullets'] = $this->cleanLines($data['bullets'] ?? []);
+        $data['bullets_en'] = $this->cleanLines($data['bullets_en'] ?? []);
+        $data['is_active'] = array_key_exists('is_active', $data)
+            ? (bool) $data['is_active']
+            : ($existing?->is_active ?? true);
+        $data['sort_order'] = (int) ($data['sort_order'] ?? $existing?->sort_order ?? 0);
+
+        if ($data['kind'] === 'book' && empty($data['book_id'])) {
+            abort(response()->json([
+                'success' => false,
+                'message' => 'Choose a book for a book advertisement.',
+                'data' => (object) [],
+            ], 422));
+        }
+
+        if ($data['kind'] !== 'book') {
+            $data['book_id'] = $data['book_id'] ?? null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param  array<int, mixed>  $lines
+     * @return list<string>
+     */
+    private function cleanLines(array $lines): array
+    {
+        $clean = [];
+        foreach ($lines as $line) {
+            $text = trim((string) $line);
+            if ($text !== '') {
+                $clean[] = $text;
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function present(Advertisement $ad): array
+    {
+        $book = $ad->relationLoaded('book') ? $ad->book : null;
+        if ($book === null && $ad->book_id) {
+            $book = Book::query()->select(['id', 'title', 'cover_image', 'cover_image_thumb'])->find($ad->book_id);
+        }
+
+        return [
+            '_id' => (string) $ad->getKey(),
+            'kind' => $ad->kind,
+            'eyebrow' => $ad->eyebrow,
+            'eyebrow_en' => $ad->eyebrow_en,
+            'title' => $ad->title,
+            'title_en' => $ad->title_en,
+            'description' => $ad->description,
+            'description_en' => $ad->description_en,
+            'bullets' => $ad->bullets ?? [],
+            'bullets_en' => $ad->bullets_en ?? [],
+            'cta_label' => $ad->cta_label,
+            'cta_label_en' => $ad->cta_label_en,
+            'link_url' => $ad->link_url,
+            'book_id' => $ad->book_id ? (string) $ad->book_id : null,
+            'image' => $ad->image,
+            'is_active' => (bool) $ad->is_active,
+            'sort_order' => (int) $ad->sort_order,
+            'book' => $book ? [
+                '_id' => (string) $book->getKey(),
+                'title' => $book->title,
+                'cover_image' => $book->cover_image,
+                'cover_image_thumb' => $book->cover_image_thumb,
+            ] : null,
+        ];
+    }
+}

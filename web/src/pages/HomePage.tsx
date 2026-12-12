@@ -1,15 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { books as booksApi, warehousesPublic as warehousesApi, publishersPublic as publishersApi } from '../lib/api'
-import { resolveCoverUrl, getPublisherEntries, hasCover } from '../lib/utils'
+import { books as booksApi, warehousesPublic as warehousesApi, publishersPublic as publishersApi, categories as categoriesApi } from '../lib/api'
+import { resolveCoverUrl, getPublisherEntries, hasCover, resolveBookPriceOffer, getCurrencySymbol } from '../lib/utils'
 import { BookCarousel } from '../components/BookCarousel'
-import { useSettings } from '../contexts/SettingsContext'
+import { HomeAdvertisements } from '../components/HomeAdvertisements'
+import { useSettings } from '../contexts/settingsContextCore'
+import { formatBookPrice } from '../lib/utils'
 import type { Book, Warehouse, Publisher } from '../lib/api'
+import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
+import { DEWEY_MAIN_CLASSES, deweyTopicsForBrowse } from '../lib/deweyClassificationSchedule'
 
 export function HomePage() {
     const { t, i18n } = useTranslation()
     const { settings } = useSettings()
+    const { currencyCode } = useCurrencyPreference()
     const { data, isLoading, error } = useQuery({
         queryKey: ['books', settings.books.per_page],
         queryFn: async () => {
@@ -17,6 +22,15 @@ export function HomePage() {
             return res.data
         },
         staleTime: 60_000,
+    })
+
+    const { data: rootCategoriesData } = useQuery({
+        queryKey: ['categories', 'roots'],
+        queryFn: async () => {
+            const res = await categoriesApi.list({ roots_only: 1, per_page: 50 })
+            return res.data.data?.data ?? []
+        },
+        staleTime: 300_000,
     })
 
     const { data: warehousesData } = useQuery({
@@ -75,18 +89,19 @@ export function HomePage() {
     const newestBooks = [...items].reverse().slice(0, 10)
     const youMightLike = items.slice(0, 8)
 
-    const mainTopics = [
-        { code: '000', name: i18n.language === 'ar' ? 'المعلومات، الحواسيب، الأعمال العامة' : 'Information, Computers, Public Business', icon: '💻' },
-        { code: '100', name: i18n.language === 'ar' ? 'الفلسفة، علم النفس، الأفكار' : 'Philosophy, Psychology, Ideas', icon: '🧠' },
-        { code: '200', name: i18n.language === 'ar' ? 'الدين' : 'Religion', icon: '🕌' },
-        { code: '300', name: i18n.language === 'ar' ? 'العلوم الاجتماعية، المجتمع' : 'Social Sciences, Society', icon: '🌍' },
-        { code: '400', name: i18n.language === 'ar' ? 'اللغة' : 'Language', icon: '🗣️' },
-        { code: '500', name: i18n.language === 'ar' ? 'العلوم الطبيعية، الرياضيات' : 'Natural Sciences, Mathematics', icon: '🔬' },
-        { code: '600', name: i18n.language === 'ar' ? 'التكنولوجيا، العلوم التطبيقية' : 'Technology, Applied Sciences', icon: '⚙️' },
-        { code: '700', name: i18n.language === 'ar' ? 'الفنون، الترفيه، الرياضة' : 'Arts, Entertainment, Sports', icon: '🎨' },
-        { code: '800', name: i18n.language === 'ar' ? 'الأدب' : 'Literature', icon: '📖' },
-        { code: '900', name: i18n.language === 'ar' ? 'التاريخ، الجغرافيا' : 'History, Geography', icon: '🗺️' },
-    ]
+    const rootsByCode = new Map(
+        (rootCategoriesData ?? [])
+            .filter((c: { dewey_code: string }) => DEWEY_MAIN_CLASSES.some((m) => m.code === c.dewey_code))
+            .map((c: { dewey_code: string; _id: string }) => [c.dewey_code, c._id]),
+    )
+    const mainTopics = deweyTopicsForBrowse(i18n.language)
+        .filter((t) => t.code !== 'Other')
+        .map((t) => ({
+            code: t.code,
+            name: t.name,
+            icon: t.icon ?? '📚',
+            categoryId: rootsByCode.get(t.code) as string | undefined,
+        }))
 
     return (
         <div className="home-three-column">
@@ -105,7 +120,7 @@ export function HomePage() {
                     {mainTopics.map((topic) => (
                         <li key={topic.code}>
                             <Link
-                                to={`/categories#topic-${topic.code}`}
+                                to={topic.categoryId ? `/categories/parent/${topic.categoryId}` : '/categories'}
                                 className="flex items-center gap-2 py-2 px-2 rounded hover:bg-[var(--color-primary-light)] transition-colors"
                                 style={{ textDecoration: 'none', color: 'var(--color-text)' }}
                             >
@@ -180,68 +195,59 @@ export function HomePage() {
 
             {/* Center - Hero + Content */}
             <main className="home-center">
-                {/* Hero Banner - blue/purple gradient like image */}
-                <div className="hero-banner-mic">
-                    <div className="hero-banner-mic-content">
-                        <h1 className="hero-banner-mic-title">{t('home.heroTitle')}</h1>
-                        <ul className="hero-banner-mic-bullets">
-                            <li>{t('home.heroBullet1')}</li>
-                            <li>{t('home.heroBullet2')}</li>
-                            <li>{t('home.heroBullet3')}</li>
-                        </ul>
-                        <Link
-                            to="/books"
-                            className="hero-banner-mic-cta"
-                            style={{ textDecoration: 'none' }}
-                        >
-                            {t('home.heroCta')}
+                <section className="home-hero">
+                    <p className="home-eyebrow">{t('nav.bookStore')}</p>
+                    <h1>
+                        <span>{t('home.heroLine1')}</span>
+                        <span>{t('home.heroLine2')}</span>
+                        <span>{t('home.heroLine3')}</span>
+                    </h1>
+                    <p className="home-hero-lead">{t('home.heroSubtitle')}</p>
+                    <div className="home-hero-actions">
+                        <Link to="/books" className="header-cta">{t('home.browseBooks')}</Link>
+                        <Link to="/categories" className="home-hero-secondary">{t('home.categories')}</Link>
+                    </div>
+                </section>
+
+                <section className="home-block">
+                    <p className="home-eyebrow">{t('home.chooseEyebrow')}</p>
+                    <h2 className="home-block-title">{t('home.chooseTitle')}</h2>
+                    <p className="home-block-lead">{t('home.chooseLead')}</p>
+                    <div className="chooser-grid">
+                        <Link to="/books" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseBooksWho')}</span>
+                            <span className="chooser-card__product">{t('nav.books')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseBooksHint')}</span>
+                        </Link>
+                        <Link to="/authors" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseAuthorsWho')}</span>
+                            <span className="chooser-card__product">{t('nav.authors')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseAuthorsHint')}</span>
+                        </Link>
+                        <Link to="/categories" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseCategoriesWho')}</span>
+                            <span className="chooser-card__product">{t('nav.categories')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseCategoriesHint')}</span>
+                        </Link>
+                        <Link to="/publishers" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.choosePublishersWho')}</span>
+                            <span className="chooser-card__product">{t('nav.publishers')}</span>
+                            <span className="chooser-card__hint">{t('home.choosePublishersHint')}</span>
+                        </Link>
+                        <Link to="/warehouses" className="chooser-card">
+                            <span className="chooser-card__who">{t('home.chooseWarehousesWho')}</span>
+                            <span className="chooser-card__product">{t('nav.warehouses')}</span>
+                            <span className="chooser-card__hint">{t('home.chooseWarehousesHint')}</span>
                         </Link>
                     </div>
-                </div>
+                </section>
 
-                {/* Feature cards */}
-                <div className="home-feature-cards">
-                    <Link
-                        to="/books"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">📚</div>
-                        <div className="home-feature-card-title">{t('home.browseBooks')}</div>
-                    </Link>
-                    <Link
-                        to="/authors"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">✍️</div>
-                        <div className="home-feature-card-title">{t('home.topAuthors')}</div>
-                    </Link>
-                    <Link
-                        to="/categories"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">📂</div>
-                        <div className="home-feature-card-title">{t('home.categories')}</div>
-                    </Link>
-                    <Link
-                        to="/publishers"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">🏛️</div>
-                        <div className="home-feature-card-title">{t('nav.publishers')}</div>
-                    </Link>
-                    <Link
-                        to="/warehouses"
-                        className="home-feature-card"
-                        style={{ textDecoration: 'none', color: 'inherit' }}
-                    >
-                        <div className="home-feature-card-icon">🏭</div>
-                        <div className="home-feature-card-title">{t('nav.warehouses')}</div>
-                    </Link>
-                </div>
+                <section className="home-block">
+                    <p className="home-eyebrow">{t('home.spotlightEyebrow')}</p>
+                    <h2 className="home-block-title">{t('home.spotlightTitle')}</h2>
+                    <p className="home-block-lead">{t('home.spotlightLead')}</p>
+                    <HomeAdvertisements />
+                </section>
 
                 {/* Featured Books */}
                 <div className="home-section">
@@ -283,7 +289,7 @@ export function HomePage() {
                             <Link
                                 to={`/books/${book._id}`}
                                 className="shrink-0 rounded overflow-hidden relative"
-                                style={{ width: 56, height: 80, background: '#f2f5fb', textDecoration: 'none' }}
+                                style={{ width: 56, height: 80, background: '#0d2038', textDecoration: 'none' }}
                             >
                                 {(() => {
                                     const c = (book.cover_image_thumb || book.cover_image)?.trim()
@@ -346,7 +352,29 @@ export function HomePage() {
                                     </div>
                                 )}
                                 <div className="text-xs mt-0.5 font-medium" style={{ color: 'var(--color-primary)' }}>
-                                    ${book.price?.toFixed(2) ?? '—'}
+                                    {(() => {
+                                      const defaultCode = book.publisher?.public_settings?.default_currency_code ?? 'USD'
+                                      const offer = resolveBookPriceOffer(
+                                        book.price,
+                                        book.prices,
+                                        defaultCode,
+                                        currencyCode,
+                                      )
+                                      if (!offer) return t('bookDetail.currencyUnavailable', 'Not offered in this currency')
+                                      const label = formatBookPrice(
+                                        offer.amount,
+                                        getCurrencySymbol(
+                                          offer.currencyCode,
+                                          book.publisher?.public_settings?.currencies,
+                                          book.publisher?.public_settings?.currency_symbol,
+                                          defaultCode,
+                                        ),
+                                        offer.currencyCode,
+                                      )
+                                      return offer.usingAlternate
+                                        ? `${label} · ${t('bookDetail.pricedIn', { currency: offer.currencyCode })}`
+                                        : label
+                                    })()}
                                 </div>
                             </div>
                         </div>

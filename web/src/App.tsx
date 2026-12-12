@@ -1,7 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { AuthProvider } from './contexts/AuthContext'
+import { useAuth } from './contexts/authContextCore'
 import { Layout } from './components/Layout'
 import {
   Login,
@@ -28,15 +29,18 @@ import {
   AuthorList,
   AuthorBooks,
   CategoryList,
+  CategorySubcategories,
   CategoryBooks,
   WarehouseList,
   WarehouseBooks,
   PublisherList,
   PublisherBooks,
   AdminSettings,
+  AdminAdvertisements,
   PublisherSettings,
   AdminCountries,
   AdminReportsBooksWithoutCover,
+  PublisherReports,
   AdminWarehouseBrowse,
   AdminWarehouseBooksAdmin,
   AdminPos,
@@ -95,6 +99,7 @@ function AppRoutes() {
         <Route path="authors" element={<AuthorList />} />
         <Route path="authors/:id" element={<AuthorBooks />} />
         <Route path="categories" element={<CategoryList />} />
+        <Route path="categories/parent/:parentId" element={<CategorySubcategories />} />
         <Route path="categories/:id" element={<CategoryBooks />} />
         <Route path="warehouses" element={<WarehouseList />} />
         <Route path="warehouses/:id" element={<WarehouseBooks />} />
@@ -263,6 +268,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="admin/advertisements"
+          element={
+            <AdminRoute>
+              <AdminAdvertisements />
+            </AdminRoute>
+          }
+        />
+        <Route
           path="admin/settings"
           element={
             <AdminRoute>
@@ -283,6 +296,14 @@ function AppRoutes() {
           element={
             <AdminRoute>
               <PublisherSettings />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="admin/publisher-reports"
+          element={
+            <AdminRoute>
+              <PublisherReports />
             </AdminRoute>
           }
         />
@@ -336,7 +357,7 @@ function AppRoutes() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}>
         <AuthProvider>
           <SettingsProvider>
             <AppRoutes />

@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { publishersPublic as publishersApi, books as booksApi } from '../lib/api'
-import { getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { categoryDisplayName, getPublisherEntries, getWarehouseId } from '../lib/utils'
 import { BookCard } from '../components/BookCard'
-import { catalogGridStyle, useSettings } from '../contexts/SettingsContext'
+import { useSettings } from '../contexts/settingsContextCore'
+import { catalogGridStyle } from '../contexts/settingsUtils'
 import { Pagination } from '../components/Pagination'
 import { useAddToCart } from '../hooks/useAddToCart'
 import type { Book, Publisher } from '../lib/api'
@@ -22,7 +23,7 @@ export function PublisherBooks() {
     setSearchParams(params)
   }
 
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { settings } = useSettings()
   const perPage = settings.books.per_page
 
@@ -121,6 +122,10 @@ export function PublisherBooks() {
               id={book._id}
               title={book.title}
               price={book.price}
+              prices={book.prices}
+              defaultCurrencyCode={book.publisher?.public_settings?.default_currency_code}
+              currencyOptions={book.publisher?.public_settings?.currencies}
+              currencySymbol={book.publisher?.public_settings?.currency_symbol}
               coverImage={book.cover_image}
               coverImageThumb={book.cover_image_thumb}
               authorName={book.authors?.map((a) => a.name).join('، ')}
@@ -129,7 +134,7 @@ export function PublisherBooks() {
               warehouseName={book.warehouse?.name}
               warehouseId={getWarehouseId(book)}
               weight={book.weight}
-                            categoryName={(book.category && (book.category.subject_title_en || book.category.subject_title_ar || book.category.dewey_code)) || undefined}
+              categoryName={categoryDisplayName(book.category, i18n.language)}
               discountPercent={book.discount_percent ?? 0}
               globalDiscount={settings.global_discount ?? 0}
               condition={book.condition}
