@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AdminOrderController;
+use App\Http\Controllers\Api\Admin\AdvertisementController;
 use App\Http\Controllers\Api\Admin\AuthorController;
 use App\Http\Controllers\Api\Admin\BookController;
 use App\Http\Controllers\Api\Admin\CategoryController;
@@ -48,6 +49,7 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
     Route::get('authors', [PublicAuthorController::class, 'index']);
     Route::get('authors/{id}', [PublicAuthorController::class, 'show']);
     Route::get('settings', [SettingController::class, 'publicIndex']);
+    Route::get('advertisements', [AdvertisementController::class, 'publicIndex']);
 
     // Admin Management — role-split (never grant full admin to shipping/review/accounting alone)
     Route::prefix('admin')->middleware(['auth:employee', 'restrict.warehouse_manager', 'restrict.publisher_manager', 'restrict.direct_sales'])->group(function () {
@@ -116,6 +118,12 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
             Route::post('customers/{id}/convert-to-employee', [CustomerController::class, 'convertToEmployee']);
 
             Route::put('settings', [SettingController::class, 'update']);
+
+            Route::get('advertisements', [AdvertisementController::class, 'index']);
+            Route::post('advertisements', [AdvertisementController::class, 'store']);
+            Route::post('advertisements/image', [AdvertisementController::class, 'uploadImage']);
+            Route::put('advertisements/{id}', [AdvertisementController::class, 'update']);
+            Route::delete('advertisements/{id}', [AdvertisementController::class, 'destroy']);
 
             Route::get('countries', [CountryController::class, 'index']);
             Route::post('countries/sync-from-network', [CountryController::class, 'syncFromNetwork'])->middleware('throttle:heavy');

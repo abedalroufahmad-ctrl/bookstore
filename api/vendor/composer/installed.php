@@ -3,7 +3,7 @@
         'name' => 'bookstore/api',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'f9c6d2222c983b606e8d620ff2129797ba2d22c5',
+        'reference' => 'eaee07c2a8cce61bd863a0ef782714f5addf634c',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'bookstore/api' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'f9c6d2222c983b606e8d620ff2129797ba2d22c5',
+            'reference' => 'eaee07c2a8cce61bd863a0ef782714f5addf634c',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
@@ -708,15 +708,6 @@
             'install_path' => __DIR__ . '/../phpunit/phpunit',
             'aliases' => array(),
             'dev_requirement' => true,
-        ),
-        'provydon/docs-generate' => array(
-            'pretty_version' => 'v1.2.3',
-            'version' => '1.2.3.0',
-            'reference' => 'ebd7dc9f75e62ef0d40b89fa7a51c41755894acc',
-            'type' => 'library',
-            'install_path' => __DIR__ . '/../provydon/docs-generate',
-            'aliases' => array(),
-            'dev_requirement' => false,
         ),
         'psr/clock' => array(
             'pretty_version' => '1.0.0',

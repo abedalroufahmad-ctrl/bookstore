@@ -96,7 +96,6 @@ class ComposerStaticInit66fca03028b620c3c5b61f369d2278ca
             'Symfony\\Component\\CssSelector\\' => 30,
             'Symfony\\Component\\Console\\' => 26,
             'Symfony\\Component\\Clock\\' => 24,
-            'SwaggerAuto\\' => 12,
             'Spatie\\LaravelIgnition\\' => 23,
             'Spatie\\Ignition\\' => 16,
             'Spatie\\FlareClient\\' => 19,
@@ -345,10 +344,6 @@ class ComposerStaticInit66fca03028b620c3c5b61f369d2278ca
         'Symfony\\Component\\Clock\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/clock',
-        ),
-        'SwaggerAuto\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/provydon/docs-generate/src',
         ),
         'Spatie\\LaravelIgnition\\' =>
         array (
@@ -737,6 +732,7 @@ class ComposerStaticInit66fca03028b620c3c5b61f369d2278ca
         'App\\Services\\PublisherPayoutService' => __DIR__ . '/../..' . '/app/Services/PublisherPayoutService.php',
         'App\\Services\\StripePaymentService' => __DIR__ . '/../..' . '/app/Services/StripePaymentService.php',
         'App\\Support\\CatalogCache' => __DIR__ . '/../..' . '/app/Support/CatalogCache.php',
+        'App\\Support\\CurrencyAmount' => __DIR__ . '/../..' . '/app/Support/CurrencyAmount.php',
         'App\\Support\\MessageLocalizer' => __DIR__ . '/../..' . '/app/Support/MessageLocalizer.php',
         'Attribute' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
         'Brick\\Math\\BigDecimal' => __DIR__ . '/..' . '/brick/math/src/BigDecimal.php',
@@ -7367,10 +7363,6 @@ class ComposerStaticInit66fca03028b620c3c5b61f369d2278ca
         'Spatie\\LaravelIgnition\\Views\\BladeSourceMapCompiler' => __DIR__ . '/..' . '/spatie/laravel-ignition/src/Views/BladeSourceMapCompiler.php',
         'Spatie\\LaravelIgnition\\Views\\ViewExceptionMapper' => __DIR__ . '/..' . '/spatie/laravel-ignition/src/Views/ViewExceptionMapper.php',
         'Stringable' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/Stringable.php',
-        'SwaggerAuto\\Commands\\GenerateDocs' => __DIR__ . '/..' . '/provydon/docs-generate/src/Commands/GenerateDocs.php',
-        'SwaggerAuto\\Http\\Middleware\\DocumentationAuth' => __DIR__ . '/..' . '/provydon/docs-generate/src/Http/Middleware/DocumentationAuth.php',
-        'SwaggerAuto\\Http\\Middleware\\HandleCors' => __DIR__ . '/..' . '/provydon/docs-generate/src/Http/Middleware/HandleCors.php',
-        'SwaggerAuto\\Providers\\DocsGenerateServiceProvider' => __DIR__ . '/..' . '/provydon/docs-generate/src/Providers/DocsGenerateServiceProvider.php',
         'Symfony\\Component\\Clock\\Clock' => __DIR__ . '/..' . '/symfony/clock/Clock.php',
         'Symfony\\Component\\Clock\\ClockAwareTrait' => __DIR__ . '/..' . '/symfony/clock/ClockAwareTrait.php',
         'Symfony\\Component\\Clock\\ClockInterface' => __DIR__ . '/..' . '/symfony/clock/ClockInterface.php',
@@ -8414,6 +8406,7 @@ class ComposerStaticInit66fca03028b620c3c5b61f369d2278ca
         'Termwind\\ValueObjects\\Styles' => __DIR__ . '/..' . '/nunomaduro/termwind/src/ValueObjects/Styles.php',
         'Tests\\CreatesApplication' => __DIR__ . '/../..' . '/tests/CreatesApplication.php',
         'Tests\\Feature\\AdminPayPalSettingsTest' => __DIR__ . '/../..' . '/tests/Feature/AdminPayPalSettingsTest.php',
+        'Tests\\Feature\\CartWarehouseCurrencyTest' => __DIR__ . '/../..' . '/tests/Feature/CartWarehouseCurrencyTest.php',
         'Tests\\Feature\\CatalogCacheInvalidationTest' => __DIR__ . '/../..' . '/tests/Feature/CatalogCacheInvalidationTest.php',
         'Tests\\Feature\\CheckoutStockReservationTest' => __DIR__ . '/../..' . '/tests/Feature/CheckoutStockReservationTest.php',
         'Tests\\Feature\\MongoFeatureTestCase' => __DIR__ . '/../..' . '/tests/Feature/MongoFeatureTestCase.php',

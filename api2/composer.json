@@ -11,7 +11,6 @@
         "lcobucci/jwt": "5.5.0",
         "laravel/tinker": "^2.9",
         "phpoffice/phpspreadsheet": "^5.5",
-        "provydon/docs-generate": "^1.2",
         "tymon/jwt-auth": "^2.0"
     },
     "require-dev": {
