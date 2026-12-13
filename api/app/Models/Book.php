@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AcceptsNativeJson;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use MongoDB\Laravel\Eloquent\Model;
 
 class Book extends Model
 {
+    use AcceptsNativeJson;
+
     protected $connection = 'mongodb';
 
     protected $table = 'books';

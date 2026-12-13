@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Domain\Auth\Enums\UserRole;
+use App\Models\Concerns\AcceptsNativeJson;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use MongoDB\Laravel\Auth\User as Authenticatable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 
 class Employee extends Authenticatable implements JWTSubject
 {
+    use AcceptsNativeJson;
+
     protected $connection = 'mongodb';
 
     protected $table = 'employees';

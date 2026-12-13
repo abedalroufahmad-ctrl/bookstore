@@ -20,7 +20,16 @@ class PublicCategoryController extends BaseApiController
      */
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->filled('search') ? ['search' => $request->get('search')] : [];
+        $filters = [];
+        if ($request->filled('search')) {
+            $filters['search'] = $request->get('search');
+        }
+        if ($request->boolean('roots_only')) {
+            $filters['roots_only'] = true;
+        }
+        if ($request->filled('parent_id')) {
+            $filters['parent_id'] = $request->get('parent_id');
+        }
         $perPage = min((int) $request->get('per_page', 33), 200);
 
         $categories = $this->catalogService->getCachedCategories($filters, $perPage);
@@ -30,7 +39,7 @@ class PublicCategoryController extends BaseApiController
 
     public function show(string $id): JsonResponse
     {
-        $category = $this->categoryService->getById($id);
+        $category = $this->categoryService->getById($id, ['parent']);
 
         if (! $category) {
             return $this->errorResponse('Category not found', 404);

@@ -21,7 +21,7 @@ class Setting extends Model
         }
 
         $setting = self::where('key', $key)->first();
-        $value = $setting ? $setting->value : $default;
+        $value = $setting ? self::decodeStoredValue($setting->value) : $default;
 
         self::$cache[$key] = $value;
 
@@ -33,6 +33,20 @@ class Setting extends Model
         self::$cache[$key] = $value;
 
         return self::updateOrCreate(['key' => $key], ['value' => $value]);
+    }
+
+    private static function decodeStoredValue(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+        $trimmed = ltrim($value);
+        if ($trimmed === '' || ($trimmed[0] !== '{' && $trimmed[0] !== '[')) {
+            return $value;
+        }
+        $decoded = json_decode($value, true);
+
+        return json_last_error() === JSON_ERROR_NONE ? $decoded : $value;
     }
 
     /**

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AcceptsNativeJson;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use MongoDB\Laravel\Eloquent\Model;
 
 class Advertisement extends Model
 {
+    use AcceptsNativeJson;
+
     protected $connection = 'mongodb';
 
     protected $table = 'advertisements';

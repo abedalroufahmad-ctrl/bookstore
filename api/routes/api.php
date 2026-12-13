@@ -51,6 +51,82 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
     Route::get('settings', [SettingController::class, 'publicIndex']);
     Route::get('advertisements', [AdvertisementController::class, 'publicIndex']);
 
+    /** Isolates validation/DB issues from FormRequest (remove after deploy is stable). */
+    Route::post('customers/validate-ping', function (\Illuminate\Http\Request $request) {
+        try {
+            $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+                'name' => ['sometimes', 'string'],
+                'email' => ['sometimes', 'email', 'unique:customers,email'],
+            ]);
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $validator->errors()->first(),
+                    'data' => ['errors' => $validator->errors()],
+                ], 422);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Validation stack OK',
+                'data' => [
+                    'customer_count' => \App\Models\Customer::query()->count(),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'validate-ping failed',
+                'data' => [
+                    'exception' => $e::class,
+                    'detail' => $e->getMessage(),
+                ],
+            ], 500);
+        }
+    });
+
+    /** Deployment health: MongoDB, JWT, PHP extensions (no secrets). */
+    Route::get('system-check', function () {
+        $checks = [
+            'database' => false,
+            'customers_collection' => false,
+            'employees_collection' => false,
+            'customer_rows' => null,
+            'jwt_secret_configured' => filled(config('jwt.secret')),
+            'openssl' => extension_loaded('openssl'),
+            'mbstring' => extension_loaded('mbstring'),
+            'storage_writable' => is_writable(storage_path('framework')),
+        ];
+
+        try {
+            $db = \Illuminate\Support\Facades\DB::connection('mongodb')->getMongoDB();
+            $db->command(['ping' => 1]);
+            $checks['database'] = true;
+            $names = [];
+            foreach ($db->listCollections() as $info) {
+                $names[] = $info->getName();
+            }
+            $checks['customers_collection'] = in_array('customers', $names, true);
+            $checks['employees_collection'] = in_array('employees', $names, true);
+            if ($checks['customers_collection']) {
+                $checks['customer_rows'] = (int) \App\Models\Customer::query()->count();
+            }
+        } catch (\Throwable) {
+            $checks['database'] = false;
+        }
+
+        $healthy = $checks['database']
+            && $checks['customers_collection']
+            && $checks['jwt_secret_configured']
+            && $checks['openssl'];
+
+        return response()->json([
+            'success' => $healthy,
+            'message' => $healthy ? 'OK' : 'One or more checks failed.',
+            'data' => $checks,
+        ], $healthy ? 200 : 503);
+    });
+
     // Admin Management — role-split (never grant full admin to shipping/review/accounting alone)
     Route::prefix('admin')->middleware(['auth:employee', 'restrict.warehouse_manager', 'restrict.publisher_manager', 'restrict.direct_sales'])->group(function () {
         // Catalog: managers + publisher managers + warehouse managers (scoped by restrict middleware)

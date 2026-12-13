@@ -8,7 +8,7 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
     /** When set, send header X-Diagnostic with this value to include exception details on 5xx API responses. */
     'diagnostic_token' => env('DIAGNOSTIC_TOKEN'),
-    'url' => env('APP_URL', 'http://localhost'),
+    'url' => env('APP_URL', 'https://bookstore.tabibsyria.com/'),
     'timezone' => env('APP_TIMEZONE', 'UTC'),
     'locale' => env('APP_LOCALE', 'en'),
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),

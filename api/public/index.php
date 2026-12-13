@@ -1,5 +1,9 @@
 <?php
 
+// PHP 8.6 deprecates spl_object_hash(), which Laravel 11 still calls during boot.
+// Hide deprecations before Laravel's error handler is installed.
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
