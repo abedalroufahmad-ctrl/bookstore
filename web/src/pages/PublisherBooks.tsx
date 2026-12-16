@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { cursorForNextCatalogPage } from '../lib/catalogCursor'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { publishersPublic as publishersApi, books as booksApi } from '../lib/api'
@@ -13,6 +14,7 @@ import type { Book, Publisher } from '../lib/api'
 export function PublisherBooks() {
   const { id } = useParams<{ id: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
+  const queryClient = useQueryClient()
   const { handleAddToCart, isAddingToCart, isInCart } = useAddToCart()
 
   const search = searchParams.get('search') ?? ''
@@ -36,14 +38,20 @@ export function PublisherBooks() {
     enabled: !!id,
   })
 
+  const booksQueryKey = ['books', 'publisher', id, search, perPage] as const
+  const cursor = page > 1
+    ? cursorForNextCatalogPage(queryClient, [...booksQueryKey, page - 1])
+    : undefined
+
   const { data: booksData, isLoading: booksLoading } = useQuery({
-    queryKey: ['books', 'publisher', id, page, search, perPage],
+    queryKey: [...booksQueryKey, page],
     queryFn: async () => {
       const params: Record<string, string | number> = {
         publisher_id: id!,
         page,
         per_page: perPage,
       }
+      if (cursor) params.cursor = cursor
       if (search) params.search = search
       const res = await booksApi.list(params)
       return res.data

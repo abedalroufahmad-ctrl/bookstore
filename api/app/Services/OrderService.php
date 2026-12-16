@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Domain\Auth\Enums\UserRole;
+use App\Domain\Cart\CurrencyNotOfferedException;
 use App\Domain\Cart\Interfaces\CartServiceInterface;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Interfaces\OrderRepositoryInterface;
@@ -54,18 +55,19 @@ class OrderService extends BaseService implements OrderServiceInterface
 
         $currencyCode = strtoupper($currencyCode);
         $doCreate = function () use ($items, $warehouseId, $employeeId, $customerName, $currencyCode) {
-            $repricedItems = $this->cartService->repriceItems($items, $currencyCode);
+            $booksById = $this->cartService->loadBooksForItems($items);
+            $repricedItems = $this->cartService->repriceItems($items, $currencyCode, $booksById);
             if ($repricedItems === []) {
                 throw new \InvalidArgumentException('Some items are invalid or unavailable.');
             }
 
             // Ensure all items are from the same warehouse
-            $grouped = $this->groupCartItemsByWarehouse($repricedItems);
+            $grouped = $this->groupCartItemsByWarehouse($repricedItems, $booksById);
             if (count($grouped) > 1 || ! isset($grouped[$warehouseId])) {
                 throw new \InvalidArgumentException('All books must belong to the selected warehouse.');
             }
 
-            $this->stockService->validateAndDeduct($repricedItems);
+            $this->stockService->validateAndDeduct($repricedItems, $booksById);
             $booksSubtotal = $this->calculateItemsTotal($repricedItems, $currencyCode);
             $shippingFee = $this->invoiceShippingFee($currencyCode);
             $total = CurrencyAmount::round($booksSubtotal + $shippingFee, $currencyCode);
@@ -145,19 +147,17 @@ class OrderService extends BaseService implements OrderServiceInterface
 
         $currencyCode = strtoupper($currencyCode);
         $doCheckout = function () use ($cart, $customer, $shippingAddress, $paymentInfo, $paymentMethod, $paymentStatusPending, $currencyCode) {
-            $groupedByWarehouse = $this->groupCartItemsByWarehouse($cart->items ?? []);
+            $booksById = $this->cartService->loadBooksForItems($cart->items ?? []);
+            $groupedByWarehouse = $this->groupCartItemsByWarehouse($cart->items ?? [], $booksById);
             $pricedGroups = [];
             foreach ($groupedByWarehouse as $warehouseId => $rawItems) {
                 try {
-                    $items = $this->cartService->repriceItems($rawItems, $currencyCode);
+                    $items = $this->cartService->repriceItems($rawItems, $currencyCode, $booksById);
                     $orderCurrency = $currencyCode;
-                } catch (\InvalidArgumentException $e) {
-                    if (! str_contains($e->getMessage(), 'not offered in')) {
-                        throw $e;
-                    }
+                } catch (CurrencyNotOfferedException) {
                     // This warehouse does not sell in the shopper currency. Price the order
                     // in the publisher currency shown on the cart.
-                    $items = $this->cartService->repriceItems($rawItems, null);
+                    $items = $this->cartService->repriceItems($rawItems, null, $booksById);
                     $orderCurrency = strtoupper((string) ($items[0]['currency_code'] ?? 'USD'));
                 }
                 if ($items === []) {
@@ -173,7 +173,7 @@ class OrderService extends BaseService implements OrderServiceInterface
             $reserved = [];
             try {
                 foreach ($pricedGroups as $group) {
-                    $this->stockService->validateAndDeduct($group['items']);
+                    $this->stockService->validateAndDeduct($group['items'], $booksById);
                     $reserved[] = $group['items'];
                 }
             } catch (\Throwable $e) {
@@ -182,6 +182,8 @@ class OrderService extends BaseService implements OrderServiceInterface
                 }
                 throw $e;
             }
+
+            $assignees = $this->shippingEmployeeIdsForWarehouses(array_map('strval', array_keys($pricedGroups)));
 
             $createdOrders = [];
             try {
@@ -195,7 +197,7 @@ class OrderService extends BaseService implements OrderServiceInterface
 
                     $order = $this->orderRepository->create(array_merge([
                         'customer_id' => $customer->getKey(),
-                        'employee_id' => $this->shippingEmployeeIdForWarehouse((string) $warehouseId),
+                        'employee_id' => $assignees[(string) $warehouseId] ?? null,
                         'warehouse_id' => $warehouseId,
                         'items' => $items,
                         'status' => OrderStatus::PendingWarehouseReview->value,
@@ -416,17 +418,23 @@ class OrderService extends BaseService implements OrderServiceInterface
     }
 
     /**
+     * @param  array<string, Book>|null  $booksById
      * @return array<string, array<int, array<string, mixed>>>
      */
-    private function groupCartItemsByWarehouse(array $items): array
+    private function groupCartItemsByWarehouse(array $items, ?array $booksById = null): array
     {
         $grouped = [];
 
-        $bookIds = array_values(array_unique(array_filter(array_map(
-            fn ($item) => isset($item['book_id']) ? (string) $item['book_id'] : '',
-            $items
-        ))));
-        $booksById = Book::query()->findMany($bookIds)->keyBy(fn (Book $book) => (string) $book->getKey());
+        if ($booksById === null) {
+            $bookIds = array_values(array_unique(array_filter(array_map(
+                fn ($item) => isset($item['book_id']) ? (string) $item['book_id'] : '',
+                $items
+            ))));
+            $booksById = [];
+            foreach (Book::query()->findMany($bookIds) as $book) {
+                $booksById[(string) $book->getKey()] = $book;
+            }
+        }
 
         foreach ($items as $item) {
             $bookId = $item['book_id'] ?? null;
@@ -434,7 +442,7 @@ class OrderService extends BaseService implements OrderServiceInterface
                 continue;
             }
 
-            $book = $booksById->get((string) $bookId);
+            $book = $booksById[(string) $bookId] ?? null;
             if (! $book) {
                 throw new \InvalidArgumentException("Book not found: {$bookId}");
             }
@@ -479,24 +487,60 @@ class OrderService extends BaseService implements OrderServiceInterface
     }
 
     /**
-     * Shipping staff who cover this warehouse. If none do, the first shipping employee.
+     * One indexed lookup for every warehouse on the cart.
+     * Warehouses with no assigned shipping employee share the first shipping employee.
+     *
+     * @param  list<string>  $warehouseIds
+     * @return array<string, string>
      */
-    private function shippingEmployeeIdForWarehouse(string $warehouseId): ?string
+    private function shippingEmployeeIdsForWarehouses(array $warehouseIds): array
     {
+        $warehouseIds = array_values(array_unique(array_filter($warehouseIds, static fn ($id) => $id !== '')));
+        if ($warehouseIds === []) {
+            return [];
+        }
+
         $employees = Employee::query()
             ->where('role', UserRole::Shipping->value)
+            ->where(function ($query) use ($warehouseIds) {
+                $query->whereIn('warehouse_ids', $warehouseIds)
+                    ->orWhereIn('warehouse_id', $warehouseIds);
+            })
             ->orderBy('id')
             ->get();
 
-        foreach ($employees as $employee) {
-            if ($employee->managesWarehouse($warehouseId)) {
-                return (string) $employee->getKey();
+        $assigned = [];
+        foreach ($warehouseIds as $warehouseId) {
+            foreach ($employees as $employee) {
+                if ($employee->managesWarehouse($warehouseId)) {
+                    $assigned[$warehouseId] = (string) $employee->getKey();
+                    break;
+                }
             }
         }
 
-        $fallback = $employees->first();
+        $unassigned = array_values(array_filter(
+            $warehouseIds,
+            static fn (string $warehouseId): bool => ! isset($assigned[$warehouseId])
+        ));
+        if ($unassigned === []) {
+            return $assigned;
+        }
 
-        return $fallback ? (string) $fallback->getKey() : null;
+        $fallback = Employee::query()
+            ->where('role', UserRole::Shipping->value)
+            ->orderBy('id')
+            ->first();
+        if ($fallback === null) {
+            return $assigned;
+        }
+
+        $fallbackId = (string) $fallback->getKey();
+        foreach ($unassigned as $warehouseId) {
+            $assigned[$warehouseId] = $fallbackId;
+        }
+
+        return $assigned;
     }
 
     public function assignOrder(Order $order, string $employeeId, ?string $warehouseId = null): Order

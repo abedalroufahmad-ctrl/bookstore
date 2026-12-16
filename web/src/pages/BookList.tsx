@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -19,6 +19,7 @@ import { useSettings } from '../contexts/settingsContextCore'
 import { catalogGridStyle } from '../contexts/settingsUtils'
 import { useAddToCart } from '../hooks/useAddToCart'
 import { getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { cursorForNextCatalogPage } from '../lib/catalogCursor'
 
 function parseCondition(raw: string | null): BookConditionFilterValue {
   if (raw === 'new' || raw === 'used') return raw
@@ -50,6 +51,7 @@ export function BookList() {
   const { t, i18n } = useTranslation()
   const { settings } = useSettings()
   const [searchParams, setSearchParams] = useSearchParams()
+  const queryClient = useQueryClient()
   const { handleAddToCart, isAddingToCart, isInCart } = useAddToCart()
   const perPage = settings.books.per_page
 
@@ -122,22 +124,19 @@ export function BookList() {
   const warehouseList = extractList<Warehouse>(warehousesData)
   const publisherList = extractList<Publisher>(publishersData)
 
+  const booksQueryKey = ['books', search, condition, categoryId, warehouseId, publisherId, perPage] as const
+  const cursor = page > 1
+    ? cursorForNextCatalogPage(queryClient, [...booksQueryKey, page - 1])
+    : undefined
+
   const { data, isLoading, error } = useQuery({
-    queryKey: [
-      'books',
-      page,
-      search,
-      condition,
-      categoryId,
-      warehouseId,
-      publisherId,
-      perPage,
-    ],
+    queryKey: [...booksQueryKey, page],
     queryFn: async () => {
       const params: Record<string, string | number> = {
         page,
         per_page: perPage,
       }
+      if (cursor) params.cursor = cursor
       if (search) params.search = search
       if (condition) params.condition = condition
       if (categoryId) params.category_id = categoryId

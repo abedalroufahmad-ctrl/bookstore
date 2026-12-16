@@ -94,28 +94,38 @@ class PublisherCommissionAccountService
             throw new \InvalidArgumentException('Publisher not found.');
         }
 
-        $balances = $this->publisherBalances($publisher);
-        $owed = CurrencyAmount::round((float) ($balances[$currencyCode]['commission_owed'] ?? 0), $currencyCode);
-        if ($amount > $owed) {
+        $applied = $this->adjustPublisherBalances(
+            $publisherId,
+            $currencyCode,
+            owedDelta: -$amount,
+            accruedDelta: 0,
+            paidDelta: $amount
+        );
+        if (! $applied) {
+            $owed = CurrencyAmount::round(
+                (float) ($this->publisherBalances($publisher->fresh() ?? $publisher)[$currencyCode]['commission_owed'] ?? 0),
+                $currencyCode
+            );
             throw new \InvalidArgumentException(
                 sprintf('Settlement amount (%.2f) exceeds commission owed (%.2f).', $amount, $owed)
             );
         }
 
-        $entry = PublisherCommissionEntry::create([
-            'publisher_id' => $publisherId,
-            'order_id' => null,
-            'type' => PublisherCommissionEntry::TYPE_SETTLEMENT,
-            'amount' => $amount,
-            'currency_code' => $currencyCode,
-            'note' => $this->nullableTrim($note),
-            'reference' => $this->nullableTrim($reference),
-            'created_by' => $employeeId,
-        ]);
-
-        $this->adjustPublisherBalances($publisherId, $currencyCode, owedDelta: -$amount, accruedDelta: 0, paidDelta: $amount);
-
-        return $entry;
+        try {
+            return PublisherCommissionEntry::create([
+                'publisher_id' => $publisherId,
+                'order_id' => null,
+                'type' => PublisherCommissionEntry::TYPE_SETTLEMENT,
+                'amount' => $amount,
+                'currency_code' => $currencyCode,
+                'note' => $this->nullableTrim($note),
+                'reference' => $this->nullableTrim($reference),
+                'created_by' => $employeeId,
+            ]);
+        } catch (\Throwable $e) {
+            $this->adjustPublisherBalances($publisherId, $currencyCode, owedDelta: $amount, accruedDelta: 0, paidDelta: -$amount);
+            throw $e;
+        }
     }
 
     /**
@@ -292,33 +302,70 @@ class PublisherCommissionAccountService
         return $publisherId === '' ? null : $publisherId;
     }
 
+    /**
+     * Apply the delta on the publisher document itself so concurrent sales add
+     * instead of overwriting each other's read-modify-write.
+     */
     private function adjustPublisherBalances(
         string $publisherId,
         string $currencyCode,
         float $owedDelta,
         float $accruedDelta,
         float $paidDelta
-    ): void {
-        $publisher = Publisher::query()->find($publisherId);
-        if (! $publisher) {
-            return;
+    ): bool {
+        if (! preg_match('/^[A-Z]{3}$/', $currencyCode)) {
+            throw new \InvalidArgumentException('Invalid currency code.');
         }
 
+        $publisher = Publisher::query()->find($publisherId);
+        if (! $publisher) {
+            return false;
+        }
+
+        $this->seedMissingBalanceBucket($publisher, $currencyCode);
+
+        $prefix = 'commission_balances.'.$currencyCode;
+        $deltas = [
+            $prefix.'.commission_owed' => $owedDelta,
+            $prefix.'.commission_accrued_total' => $accruedDelta,
+            $prefix.'.commission_paid_total' => $paidDelta,
+        ];
+        if ($currencyCode === 'USD') {
+            $deltas['commission_owed'] = $owedDelta;
+            $deltas['commission_accrued_total'] = $accruedDelta;
+            $deltas['commission_paid_total'] = $paidDelta;
+        }
+
+        $query = Publisher::query()->whereKey($publisher->getKey());
+        if ($owedDelta < 0) {
+            $query->where($prefix.'.commission_owed', '>=', abs($owedDelta));
+        }
+
+        return $query->toBase()->incrementEach($deltas) > 0;
+    }
+
+    /**
+     * Copy a legacy top-level USD balance into the per-currency map once,
+     * and only when that currency bucket does not exist yet.
+     */
+    private function seedMissingBalanceBucket(Publisher $publisher, string $currencyCode): void
+    {
+        $prefix = 'commission_balances.'.$currencyCode;
         $balances = $this->publisherBalances($publisher);
-        $balance = $balances[$currencyCode] ?? [
+        $bucket = $balances[$currencyCode] ?? [
             'commission_owed' => 0.0,
             'commission_accrued_total' => 0.0,
             'commission_paid_total' => 0.0,
         ];
-        $balance['commission_owed'] = CurrencyAmount::round(max(0, $balance['commission_owed'] + $owedDelta), $currencyCode);
-        $balance['commission_accrued_total'] = CurrencyAmount::round(max(0, $balance['commission_accrued_total'] + $accruedDelta), $currencyCode);
-        $balance['commission_paid_total'] = CurrencyAmount::round(max(0, $balance['commission_paid_total'] + $paidDelta), $currencyCode);
-        $balances[$currencyCode] = $balance;
-        $publisher->commission_balances = $balances;
-        $publisher->commission_owed = $balances['USD']['commission_owed'] ?? 0;
-        $publisher->commission_accrued_total = $balances['USD']['commission_accrued_total'] ?? 0;
-        $publisher->commission_paid_total = $balances['USD']['commission_paid_total'] ?? 0;
-        $publisher->save();
+
+        Publisher::query()
+            ->whereKey($publisher->getKey())
+            ->where($prefix.'.commission_owed', 'exists', false)
+            ->update([
+                $prefix.'.commission_owed' => $bucket['commission_owed'],
+                $prefix.'.commission_accrued_total' => $bucket['commission_accrued_total'],
+                $prefix.'.commission_paid_total' => $bucket['commission_paid_total'],
+            ]);
     }
 
     /**

@@ -31,14 +31,14 @@ class StockService implements StockServiceInterface
      * sales cannot oversell even without Mongo transactions. Lines already applied
      * are rolled back if a later line fails.
      */
-    public function validateAndDeduct(array $items): void
+    public function validateAndDeduct(array $items, ?array $knownBooks = null): void
     {
         $lines = $this->normalizeLines($items);
         if ($lines === []) {
             return;
         }
 
-        $books = $this->loadBooks(array_keys($lines));
+        $books = $this->resolveBooks(array_keys($lines), $knownBooks);
         foreach ($lines as $bookId => $quantity) {
             if (! isset($books[$bookId])) {
                 throw new \InvalidArgumentException("Book not found: {$bookId}");
@@ -129,6 +129,34 @@ class StockService implements StockServiceInterface
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  array<string, Book>|null  $knownBooks
+     * @return array<string, Book>
+     */
+    private function resolveBooks(array $ids, ?array $knownBooks): array
+    {
+        if ($knownBooks === null) {
+            return $this->loadBooks($ids);
+        }
+
+        $books = [];
+        $missing = [];
+        foreach ($ids as $id) {
+            if (isset($knownBooks[$id])) {
+                $books[$id] = $knownBooks[$id];
+            } else {
+                $missing[] = $id;
+            }
+        }
+
+        if ($missing !== []) {
+            $books += $this->loadBooks($missing);
+        }
+
+        return $books;
     }
 
     /**

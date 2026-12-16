@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Domain\Cart\Enums\CartStatus;
 use App\Domain\Cart\Interfaces\CartRepositoryInterface;
+use App\Domain\Cart\CurrencyNotOfferedException;
 use App\Domain\Cart\Interfaces\CartServiceInterface;
 use App\Models\Book;
 use App\Models\Cart;
@@ -137,11 +138,8 @@ class CartService extends BaseService implements CartServiceInterface
     {
         try {
             $items = $this->repriceItems($cart->items ?? [], $currencyCode);
-        } catch (\InvalidArgumentException $e) {
-            if (str_contains($e->getMessage(), 'not offered in')) {
-                return null;
-            }
-            throw $e;
+        } catch (CurrencyNotOfferedException) {
+            return null;
         }
 
         $total = collect($items)->reduce(function (float $total, array $item) {
@@ -155,9 +153,14 @@ class CartService extends BaseService implements CartServiceInterface
      * @param  array<int, array<string, mixed>>  $items
      * @return array<int, array<string, mixed>>
      */
-    public function repriceItems(array $items, ?string $currencyCode = null): array
+    public function loadBooksForItems(array $items): array
     {
-        $books = $this->loadBooksById($items, ['publisher']);
+        return $this->loadBooksById($items, ['publisher']);
+    }
+
+    public function repriceItems(array $items, ?string $currencyCode = null, ?array $preloadedBooks = null): array
+    {
+        $books = $preloadedBooks ?? $this->loadBooksById($items, ['publisher']);
         $repriced = [];
         foreach ($items as $item) {
             $bookId = $item['book_id'] ?? null;
@@ -214,10 +217,7 @@ class CartService extends BaseService implements CartServiceInterface
                 try {
                     $currentPrice = $this->calculateDiscountedPrice($book, $currencyCode);
                     $currencyAvailable = true;
-                } catch (\InvalidArgumentException $e) {
-                    if (! str_contains($e->getMessage(), 'not offered in')) {
-                        throw $e;
-                    }
+                } catch (CurrencyNotOfferedException) {
                     // Shopper currency is not sold by this warehouse's publisher.
                     // Still show the price in the publisher's currency.
                     $offeredCode = $warehouseCurrency;
@@ -303,14 +303,14 @@ class CartService extends BaseService implements CartServiceInterface
                 $enabledCodes = ['USD'];
             }
             if (! in_array($currencyCode, $enabledCodes, true)) {
-                throw new \InvalidArgumentException("This book is not offered in {$currencyCode}.");
+                throw new CurrencyNotOfferedException($currencyCode);
             }
             if (array_key_exists($currencyCode, $prices)) {
                 $basePrice = (float) $prices[$currencyCode];
             } elseif ($currencyCode === $this->defaultCurrencyCode($book)) {
                 $basePrice = (float) $book->price;
             } else {
-                throw new \InvalidArgumentException("This book is not offered in {$currencyCode}.");
+                throw new CurrencyNotOfferedException($currencyCode);
             }
         } else {
             $basePrice = (float) $book->price;

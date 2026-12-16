@@ -364,7 +364,9 @@ class PublisherCommissionAccountService
                 }
             }
         }
-        $codes = array_merge($codes, (clone $query)->distinct('currency_code')->pluck('currency_code')->all());
+        // Drop the list's created_at sort. MySQL rejects ORDER BY on a column
+        // that is not in the DISTINCT select list.
+        $codes = array_merge($codes, (clone $query)->reorder()->distinct()->pluck('currency_code')->all());
 
         return array_values(array_unique(array_filter($codes, static fn ($code) => is_string($code) && preg_match('/^[A-Z]{3}$/', $code))));
     }
@@ -374,7 +376,7 @@ class PublisherCommissionAccountService
         $totals = [];
         foreach ($currencyCodes as $currencyCode) {
             $totals[$currencyCode] = CurrencyAmount::round(
-                (float) $this->currencyQuery(clone $query, $currencyCode)->sum($field),
+                (float) $this->currencyQuery((clone $query)->reorder(), $currencyCode)->sum($field),
                 $currencyCode
             );
         }
