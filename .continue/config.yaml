@@ -1,0 +1,19 @@
+permissions:
+  # السماح للوكيل بالقراءة والبحث تلقائياً
+  allow:
+    - Read
+    - List
+    - Search
+
+  # طلب الموافقة قبل تعديل الملفات أو تشغيل الأوامر
+  ask:
+    - Write
+    - Edit
+    - Terminal
+models:
+  - name: gpt-4o-mini
+    provider: OpenAI
+    model: gpt-4o-mini
+    roles: [chat, edit, apply] # أضف apply هنا
+    capabilities:
+      - tool_use

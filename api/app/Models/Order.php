@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AcceptsNativeJson;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use MongoDB\Laravel\Eloquent\Model;
 
@@ -12,6 +13,8 @@ use MongoDB\Laravel\Eloquent\Model;
  */
 class Order extends Model
 {
+    use AcceptsNativeJson;
+
     protected $connection = 'mongodb';
 
     protected $table = 'orders';
@@ -29,15 +32,25 @@ class Order extends Model
         'shipping_fee',
         'shipping_method',
         'total',
+        'currency_code',
         'shipping_address',
         'payment_info',
         'payment_method',
         'payment_status',
+        'stripe_checkout_session_id',
+        'stripe_checkout_session_expires_at',
         'platform_commission_percent',
         'platform_commission_amount',
         'publisher_payout_amount',
         'payout_paypal_email',
         'payout_paypal_merchant_id',
+        'created_at',
+        'updated_at',
+    ];
+
+    protected $hidden = [
+        'stripe_checkout_session_id',
+        'stripe_checkout_session_expires_at',
     ];
 
     /** @var list<string> */

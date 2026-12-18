@@ -21,7 +21,7 @@ class Setting extends Model
         }
 
         $setting = self::where('key', $key)->first();
-        $value = $setting ? $setting->value : $default;
+        $value = $setting ? self::decodeStoredValue($setting->value) : $default;
 
         self::$cache[$key] = $value;
 
@@ -33,6 +33,20 @@ class Setting extends Model
         self::$cache[$key] = $value;
 
         return self::updateOrCreate(['key' => $key], ['value' => $value]);
+    }
+
+    private static function decodeStoredValue(mixed $value): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+        $trimmed = ltrim($value);
+        if ($trimmed === '' || ($trimmed[0] !== '{' && $trimmed[0] !== '[')) {
+            return $value;
+        }
+        $decoded = json_decode($value, true);
+
+        return json_last_error() === JSON_ERROR_NONE ? $decoded : $value;
     }
 
     /**
@@ -95,5 +109,59 @@ class Setting extends Model
         }
 
         return $ids;
+    }
+
+    /**
+     * @return list<array{id: string, enabled: bool}>
+     */
+    public static function defaultHomepageBlocks(): array
+    {
+        return [
+            ['id' => 'hero', 'enabled' => true],
+            ['id' => 'chooser', 'enabled' => true],
+            ['id' => 'advertisements', 'enabled' => true],
+            ['id' => 'featured', 'enabled' => true],
+            ['id' => 'newest', 'enabled' => true],
+        ];
+    }
+
+    /**
+     * @return list<array{id: string, enabled: bool}>
+     */
+    public static function homepageBlocks(mixed $stored): array
+    {
+        $allowed = ['hero', 'chooser', 'advertisements', 'featured', 'newest'];
+        $defaults = self::defaultHomepageBlocks();
+        if (is_string($stored)) {
+            $decoded = json_decode($stored, true);
+            $stored = is_array($decoded) ? $decoded : null;
+        }
+        if (! is_array($stored)) {
+            return $defaults;
+        }
+
+        $seen = [];
+        $blocks = [];
+        foreach ($stored as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $id = (string) ($item['id'] ?? '');
+            if (! in_array($id, $allowed, true) || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $blocks[] = [
+                'id' => $id,
+                'enabled' => filter_var($item['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
+        foreach ($defaults as $block) {
+            if (! isset($seen[$block['id']])) {
+                $blocks[] = $block;
+            }
+        }
+
+        return $blocks;
     }
 }

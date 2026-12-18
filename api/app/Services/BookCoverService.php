@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Support\PublicStorage;
 use App\Models\Author;
 use App\Models\Publisher;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Process\Process;
 
 class BookCoverService
@@ -36,15 +38,17 @@ class BookCoverService
             $baseName.'_original.'.$ext,
             'public'
         );
+        if (! is_string($originalPath) || $originalPath === '') {
+            throw new HttpException(422, 'Could not store the uploaded image.');
+        }
 
         $diskPath = Storage::disk('public')->path($originalPath);
         $thumbPath = $this->createThumbnailFromPath($diskPath, (string) $file->getMimeType(), $baseName);
-        $base = rtrim(config('app.url'), '/');
         $stored = [
-            'cover_image' => $base.'/storage/'.$originalPath,
+            'cover_image' => PublicStorage::urlForDiskPath($originalPath),
             'cover_image_thumb' => $thumbPath
-                ? $base.'/storage/'.$thumbPath
-                : $base.'/storage/'.$originalPath,
+                ? PublicStorage::urlForDiskPath($thumbPath)
+                : PublicStorage::urlForDiskPath($originalPath),
         ];
 
         if (! $analyze) {

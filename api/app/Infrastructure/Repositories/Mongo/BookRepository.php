@@ -17,11 +17,15 @@ use MongoDB\BSON\UTCDateTime;
 
 class BookRepository implements BookRepositoryInterface
 {
+    /** When false, title search falls back to a substring scan (no text index). */
+    private bool $textSearch = true;
+
     /** Columns needed for catalog cards / admin lists. */
     private const LIST_COLUMNS = [
         '_id',
         'title',
         'price',
+        'prices',
         'stock_quantity',
         'isbn',
         'author_ids',
@@ -78,6 +82,25 @@ class BookRepository implements BookRepositoryInterface
     }
 
     public function getPaginated(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    {
+        return $this->paginateBooks($filters, $perPage, true);
+    }
+
+    private function paginateBooks(array $filters, int $perPage, bool $textSearch): LengthAwarePaginator
+    {
+        $this->textSearch = $textSearch;
+        try {
+            return $this->queryBookPage($filters, $perPage);
+        } catch (\Throwable $e) {
+            if ($textSearch && ! empty($filters['search']) && $this->isMissingTextIndex($e)) {
+                return $this->paginateBooks($filters, $perPage, false);
+            }
+
+            throw $e;
+        }
+    }
+
+    private function queryBookPage(array $filters, int $perPage): LengthAwarePaginator
     {
         $with = $filters['with'] ?? ['category', 'warehouse', 'authors', 'publisher', 'publishers'];
         $loadAuthorsManually = in_array('authors', $with, true);
@@ -226,24 +249,7 @@ class BookRepository implements BookRepositoryInterface
     private function applyFilters($query, array $filters): void
     {
         if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            if ($search !== '') {
-                $publisherIds = Publisher::query()
-                    ->where('name', 'like', "%{$search}%")
-                    ->limit(50)
-                    ->pluck('_id')
-                    ->all();
-
-                $query->where(function ($q) use ($search, $publisherIds) {
-                    $q->where('title', 'like', "%{$search}%")
-                        ->orWhere('isbn', 'like', "%{$search}%");
-
-                    if (! empty($publisherIds)) {
-                        $q->orWhereIn('publisher_id', $publisherIds)
-                            ->orWhereIn('publisher_ids', $publisherIds);
-                    }
-                });
-            }
+            $this->applySearch($query, trim((string) $filters['search']));
         }
 
         if (! empty($filters['category_id'])) {
@@ -327,6 +333,83 @@ class BookRepository implements BookRepositoryInterface
                 });
             }
         }
+    }
+
+    /**
+     * Quoted terms are an AND text search on the books_text_search_idx.
+     * Publisher names stay a bounded lookup because they are not in that index.
+     */
+    private function applySearch($query, string $search): void
+    {
+        if ($search === '') {
+            return;
+        }
+
+        $searchTerms = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $publisherIds = Publisher::query()
+            ->where('name', 'like', "%{$search}%")
+            ->limit(50)
+            ->pluck('_id')
+            ->all();
+
+        $phrase = $this->textSearchPhrase($searchTerms);
+        if ($this->textSearch && $phrase !== '') {
+            $query->where(function ($q) use ($phrase, $publisherIds) {
+                $q->where('$text', '=', [
+                    '$search' => $phrase,
+                    '$language' => 'none',
+                ]);
+
+                if (! empty($publisherIds)) {
+                    $q->orWhereIn('publisher_id', $publisherIds)
+                        ->orWhereIn('publisher_ids', $publisherIds);
+                }
+            });
+
+            return;
+        }
+
+        $query->where(function ($q) use ($searchTerms, $publisherIds) {
+            $q->where(function ($bookQuery) use ($searchTerms) {
+                foreach ($searchTerms as $term) {
+                    $bookQuery->where(function ($termQuery) use ($term) {
+                        $termQuery->where('title', 'like', "%{$term}%")
+                            ->orWhere('isbn', 'like', "%{$term}%");
+                    });
+                }
+            });
+
+            if (! empty($publisherIds)) {
+                $q->orWhereIn('publisher_id', $publisherIds)
+                    ->orWhereIn('publisher_ids', $publisherIds);
+            }
+        });
+    }
+
+    /**
+     * @param  list<string>  $terms
+     */
+    private function textSearchPhrase(array $terms): string
+    {
+        $parts = [];
+        foreach ($terms as $term) {
+            $clean = trim(str_replace(['"', '\\'], ' ', $term));
+            if ($clean === '') {
+                continue;
+            }
+            $parts[] = '"'.$clean.'"';
+        }
+
+        return implode(' ', $parts);
+    }
+
+    private function isMissingTextIndex(\Throwable $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'text index')
+            || str_contains($message, 'text search')
+            || str_contains($message, '$text');
     }
 
     private function cachedTotal($query, array $filters): int

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,11 +12,14 @@ import {
   type Publisher,
 } from '../lib/api'
 import { BookCard } from '../components/BookCard'
-import { type BookConditionFilterValue } from '../components/BookConditionFilter'
+import { categoryDisplayName } from '../lib/utils'
+type BookConditionFilterValue = '' | 'new' | 'used'
 import { Pagination } from '../components/Pagination'
-import { catalogGridStyle, useSettings } from '../contexts/SettingsContext'
+import { useSettings } from '../contexts/settingsContextCore'
+import { catalogGridStyle } from '../contexts/settingsUtils'
 import { useAddToCart } from '../hooks/useAddToCart'
 import { getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { cursorForNextCatalogPage } from '../lib/catalogCursor'
 
 function parseCondition(raw: string | null): BookConditionFilterValue {
   if (raw === 'new' || raw === 'used') return raw
@@ -34,20 +37,7 @@ function extractList<T>(data: unknown): T[] {
 }
 
 function categoryLabel(c: Category, lang?: string) {
-  const title =
-    lang?.startsWith('ar') && c.subject_title_ar
-      ? c.subject_title_ar
-      : c.subject_title_en
-  return title || c.dewey_code
-}
-
-function bookCategoryName(book: {
-  category?: { subject_title_en?: string; subject_title_ar?: string; dewey_code?: string } | null
-}, lang?: string): string | null {
-  const c = book.category
-  if (!c) return null
-  if (lang?.startsWith('ar') && c.subject_title_ar) return c.subject_title_ar
-  return c.subject_title_en || c.dewey_code || null
+  return categoryDisplayName(c, lang) ?? c.dewey_code
 }
 
 type DraftFilters = {
@@ -61,6 +51,7 @@ export function BookList() {
   const { t, i18n } = useTranslation()
   const { settings } = useSettings()
   const [searchParams, setSearchParams] = useSearchParams()
+  const queryClient = useQueryClient()
   const { handleAddToCart, isAddingToCart, isInCart } = useAddToCart()
   const perPage = settings.books.per_page
 
@@ -133,22 +124,19 @@ export function BookList() {
   const warehouseList = extractList<Warehouse>(warehousesData)
   const publisherList = extractList<Publisher>(publishersData)
 
+  const booksQueryKey = ['books', search, condition, categoryId, warehouseId, publisherId, perPage] as const
+  const cursor = page > 1
+    ? cursorForNextCatalogPage(queryClient, [...booksQueryKey, page - 1])
+    : undefined
+
   const { data, isLoading, error } = useQuery({
-    queryKey: [
-      'books',
-      page,
-      search,
-      condition,
-      categoryId,
-      warehouseId,
-      publisherId,
-      perPage,
-    ],
+    queryKey: [...booksQueryKey, page],
     queryFn: async () => {
       const params: Record<string, string | number> = {
         page,
         per_page: perPage,
       }
+      if (cursor) params.cursor = cursor
       if (search) params.search = search
       if (condition) params.condition = condition
       if (categoryId) params.category_id = categoryId
@@ -329,20 +317,24 @@ export function BookList() {
         </div>
 
         <div className="books-grid" style={catalogGridStyle(settings.books.per_row)}>
-          {items.map((book: any) => (
+          {items.map((book) => (
             <BookCard
               key={book._id}
               id={book._id}
               title={book.title}
               price={book.price}
+              prices={book.prices}
+              defaultCurrencyCode={book.publisher?.public_settings?.default_currency_code}
+              currencyOptions={book.publisher?.public_settings?.currencies}
+              currencySymbol={book.publisher?.public_settings?.currency_symbol}
               coverImage={book.cover_image}
               coverImageThumb={book.cover_image_thumb}
-              authorName={book.authors?.map((a: any) => a.name).join('، ') || ''}
+              authorName={book.authors?.map((author) => author.name).join('، ') || ''}
               authors={book.authors}
               publishers={getPublisherEntries(book)}
               warehouseName={book.warehouse?.name}
               warehouseId={getWarehouseId(book)}
-              categoryName={bookCategoryName(book, i18n.language)}
+              categoryName={categoryDisplayName(book.category, i18n.language)}
               weight={book.weight}
               discountPercent={book.discount_percent}
               globalDiscount={settings.global_discount}

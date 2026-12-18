@@ -1,7 +1,5 @@
-// API base URL.
-// - Linux/macOS/Windows desktop: localhost
-// - Android emulator: 10.0.2.2
-// - Physical Android device: your machine's IP (same WiFi as phone)
+// API base URL. Defaults to https://bookstore.tabibsyria.com/index.php/api/v1.
+// Pass --dart-define=API_HOST=... to use a local API instead.
 import 'config_stub.dart' if (dart.library.io) 'config_io.dart' as config;
 
 String get apiBaseUrl => config.getApiBaseUrl();

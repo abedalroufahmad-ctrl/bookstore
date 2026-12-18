@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Publisher;
 use App\Models\Warehouse;
 use App\Support\CatalogCache;
+use App\Support\PublicStorage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -525,9 +526,7 @@ class ImportBooksFromOds extends Command
         foreach ($files as $path) {
             $basename = basename($path);
             if (str_starts_with($basename, $safeIsbn.'_')) {
-                $base = rtrim(config('app.url'), '/');
-
-                return $base.'/storage/'.$path;
+                return PublicStorage::urlForDiskPath($path);
             }
         }
 
@@ -569,8 +568,7 @@ class ImportBooksFromOds extends Command
 
             Storage::disk('public')->put($path, $content);
 
-            $base = rtrim(config('app.url'), '/');
-            $fullUrl = $base.'/storage/'.$path;
+            $fullUrl = PublicStorage::urlForDiskPath($path);
 
             return [$fullUrl, $fullUrl];
         } catch (\Throwable $e) {

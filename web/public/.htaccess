@@ -1,0 +1,12 @@
+# Copied to dist/ on vite build; same rules as deploy/cpanel/public_html/.htaccess
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^api/(.*)$ index.php/api/$1 [L,QSA]
+    RewriteRule ^index\.php - [L]
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+Options -Indexes
