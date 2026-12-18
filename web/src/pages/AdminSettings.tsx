@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { admin } from '../lib/api'
 import { useTranslation } from 'react-i18next'
-import { parseHomepageBlocks, type HomepageBlock } from '../contexts/settingsUtils'
+import { Pagination } from '../components/Pagination'
+import type { HomepageBlock } from '../contexts/settingsContextCore'
+import { parseHomepageBlocks } from '../contexts/settingsUtils'
 import { useAuth } from '../contexts/authContextCore'
 import { formatBookPrice } from '../lib/utils'
 
@@ -58,6 +60,7 @@ export function AdminSettings() {
   const [categoriesPerRow, setCategoriesPerRow] = useState<number>(3)
   const [warehousesPerPage, setWarehousesPerPage] = useState<number>(28)
   const [warehousesPerRow, setWarehousesPerRow] = useState<number>(3)
+  const [homepageBlocks, setHomepageBlocks] = useState<HomepageBlock[]>(parseHomepageBlocks(undefined))
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodItem[]>(DEFAULT_PAYMENT_METHODS)
   const [commissionCollectionPayPalEmail, setCommissionCollectionPayPalEmail] = useState('')
   const [commissionCollectionBankName, setCommissionCollectionBankName] = useState('')
@@ -118,6 +121,7 @@ export function AdminSettings() {
       setCategoriesPerRow(clamp(d.categories_per_row, 3, 1, 8))
       setWarehousesPerPage(clamp(d.warehouses_per_page, 28, 1, 100))
       setWarehousesPerRow(clamp(d.warehouses_per_row, 3, 1, 8))
+      setHomepageBlocks(parseHomepageBlocks(d.homepage_blocks))
       setPaymentMethods(normalizePaymentMethods(d.payment_methods))
       setCommissionCollectionPayPalEmail(String(d.commission_collection_paypal_email ?? ''))
       setCommissionCollectionBankName(String(d.commission_collection_bank_name ?? ''))
@@ -144,6 +148,7 @@ export function AdminSettings() {
       categories_per_row?: number
       warehouses_per_page?: number
       warehouses_per_row?: number
+      homepage_blocks?: HomepageBlock[]
       payment_methods?: PaymentMethodItem[]
       paypal_mode?: PayPalMode
       commission_collection_paypal_email?: string
@@ -179,6 +184,7 @@ export function AdminSettings() {
       categories_per_row: categoriesPerRow,
       warehouses_per_page: warehousesPerPage,
       warehouses_per_row: warehousesPerRow,
+      homepage_blocks: homepageBlocks,
       payment_methods: paymentMethods,
       paypal_mode: paypalAvailableModes.includes(paypalMode) ? paypalMode : undefined,
       commission_collection_paypal_email: commissionCollectionPayPalEmail,
@@ -404,6 +410,65 @@ export function AdminSettings() {
           <p className="mt-2 text-xs text-slate-500">
             {t('admin.settings.invoiceShippingFeeHint') || 'Added to every POS invoice and new online order total.'}
           </p>
+        </div>
+
+        <div className="border border-slate-200 rounded-lg p-4 space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold text-navy-900">
+              {t('admin.settings.homepageLayout') || 'Homepage layout'}
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {t('admin.settings.homepageLayoutHint') || 'Show, hide, and reorder the blocks on the storefront home page. Save settings to apply.'}
+            </p>
+          </div>
+          <ul className="space-y-2">
+            {homepageBlocks.map((block, index) => (
+              <li key={block.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={block.enabled}
+                  onChange={(e) => {
+                    const enabled = e.target.checked
+                    setHomepageBlocks((prev) => prev.map((item, i) => (i === index ? { ...item, enabled } : item)))
+                  }}
+                  aria-label={t(`admin.settings.homeBlock.${block.id}`) || block.id}
+                />
+                <span className="flex-1 text-sm text-slate-800">
+                  {t(`admin.settings.homeBlock.${block.id}`) || block.id}
+                </span>
+                <button
+                  type="button"
+                  className="px-2 py-1 text-sm border border-slate-300 rounded disabled:opacity-40"
+                  disabled={index === 0}
+                  onClick={() => {
+                    setHomepageBlocks((prev) => {
+                      const next = [...prev]
+                      const [item] = next.splice(index, 1)
+                      next.splice(index - 1, 0, item)
+                      return next
+                    })
+                  }}
+                >
+                  {t('admin.settings.moveUp') || 'Up'}
+                </button>
+                <button
+                  type="button"
+                  className="px-2 py-1 text-sm border border-slate-300 rounded disabled:opacity-40"
+                  disabled={index === homepageBlocks.length - 1}
+                  onClick={() => {
+                    setHomepageBlocks((prev) => {
+                      const next = [...prev]
+                      const [item] = next.splice(index, 1)
+                      next.splice(index + 1, 0, item)
+                      return next
+                    })
+                  }}
+                >
+                  {t('admin.settings.moveDown') || 'Down'}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="border border-slate-200 rounded-lg p-4 space-y-5">

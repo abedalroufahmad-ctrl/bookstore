@@ -657,6 +657,17 @@
       "catalogItemsPerPage": "Catalog items per page",
       "catalogItemsPerPageHint": "Number of books, categories, or authors per page on the public books list, category list, author list, and home page.",
       "catalogLayout": "Catalog layout",
+      "homepageLayout": "Homepage layout",
+      "homepageLayoutHint": "Show, hide, and reorder the blocks on the storefront home page. Save settings to apply.",
+      "moveUp": "Up",
+      "moveDown": "Down",
+      "homeBlock": {
+        "hero": "Hero",
+        "chooser": "Browse cards",
+        "advertisements": "Books, news, and offers",
+        "featured": "Featured books",
+        "newest": "Newest books"
+      },
       "catalogLayoutHint": "Set how many items appear on each page and how many show in each row. Narrow screens automatically use fewer columns.",
       "itemsPerPage": "Items per page",
       "itemsPerRow": "Items per row",
