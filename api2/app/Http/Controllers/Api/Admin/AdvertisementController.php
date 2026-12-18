@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseApiController;
+use App\Support\PublicStorage;
 use App\Models\Advertisement;
 use App\Models\Book;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AdvertisementController extends BaseApiController
 {
@@ -83,9 +85,12 @@ class AdvertisementController extends BaseApiController
             default => 'jpg',
         };
         $path = $file->storeAs('advertisements', Str::uuid().'_'.time().'.'.$ext, 'public');
+        if (! is_string($path) || $path === '') {
+            throw new HttpException(422, 'Could not store the uploaded image.');
+        }
 
         return $this->successResponse([
-            'image' => rtrim((string) config('app.url'), '/').'/storage/'.$path,
+            'image' => PublicStorage::urlForDiskPath($path),
         ]);
     }
 

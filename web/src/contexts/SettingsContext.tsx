@@ -2,7 +2,7 @@ import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { settings as settingsApi } from '../lib/api'
 import { SettingsContext, type Settings, type WeightUnit } from './settingsContextCore'
-import { parseCatalogLayout } from './settingsUtils'
+import { parseCatalogLayout, parseHomepageBlocks } from './settingsUtils'
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
     const { data, isLoading } = useQuery({
@@ -28,6 +28,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         authors: parseCatalogLayout(raw, 'authors', 28, 4),
         categories: parseCatalogLayout(raw, 'categories', 28, 3),
         warehouses: parseCatalogLayout(raw, 'warehouses', 28, 3),
+        homepage_blocks: parseHomepageBlocks(raw?.homepage_blocks),
     }
 
     return (

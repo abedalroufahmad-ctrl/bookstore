@@ -19,6 +19,14 @@ export interface Settings {
   authors: CatalogLayout
   categories: CatalogLayout
   warehouses: CatalogLayout
+  homepage_blocks: HomepageBlock[]
+}
+
+export type HomepageBlockId = 'hero' | 'chooser' | 'advertisements' | 'featured' | 'newest'
+
+export interface HomepageBlock {
+  id: HomepageBlockId
+  enabled: boolean
 }
 
 export interface SettingsContextType {

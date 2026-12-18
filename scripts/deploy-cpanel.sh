@@ -16,6 +16,7 @@ PUBLIC_SRC="$ONLINE/public_html"
 LARAVEL_SRC="$ONLINE/laravel"
 
 BUILD=0
+SYNC_CHANGED=0
 DRY=0
 DELETE_FLAG=""
 RSYNC_EXTRA=()
@@ -33,6 +34,7 @@ Commands:
 
 Options:
   --build      Run scripts/build-online-package.sh first
+  --sync       Run scripts/sync-online-changed.sh (incremental online/)
   --dry-run    Show rsync changes without applying
   -h, --help
 
@@ -43,6 +45,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --build) BUILD=1; shift ;;
+    --sync) SYNC_CHANGED=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) break ;;
@@ -73,12 +76,14 @@ fi
 SSH_BASE=(
   ssh -p "$DEPLOY_SSH_PORT"
   -o BatchMode=yes
+  -o IdentitiesOnly=yes
   -o StrictHostKeyChecking=accept-new
 )
 if [[ -n "${DEPLOY_SSH_KEY:-}" ]]; then
   SSH_BASE+=(-i "$DEPLOY_SSH_KEY")
 fi
-RSYNC_RSH="${SSH_BASE[*]}"
+# rsync reads RSYNC_RSH (not RSYNC_SSH); wrong var makes ssh try every agent key.
+export RSYNC_RSH="${SSH_BASE[*]}"
 REMOTE="${DEPLOY_SSH_USER}@${DEPLOY_SSH_HOST}"
 
 RSYNC=(rsync -avz --human-readable --partial)
@@ -107,24 +112,39 @@ run_build() {
   "$ROOT/scripts/build-online-package.sh"
 }
 
-ensure_online() {
-  if [[ ! -d "$PUBLIC_SRC" ]] || [[ ! -f "$LARAVEL_SRC/artisan" ]]; then
-    echo "online/ is missing or incomplete — run with --build or ./scripts/build-online-package.sh" >&2
+run_sync_changed() {
+  "$ROOT/scripts/sync-online-changed.sh"
+}
+
+ensure_public_online() {
+  if [[ ! -d "$PUBLIC_SRC" ]] || { [[ ! -f "$PUBLIC_SRC/index.html" ]] && [[ ! -f "$PUBLIC_SRC/index.php" ]]; }; then
+    echo "online/public_html is missing — run:" >&2
+    echo "  ./scripts/sync-online-changed.sh   # incremental (fast)" >&2
+    echo "  ./scripts/deploy-cpanel.sh --build web   # full package" >&2
+    exit 1
+  fi
+}
+
+ensure_laravel_online() {
+  if [[ ! -d "$LARAVEL_SRC" ]] || [[ ! -f "$LARAVEL_SRC/artisan" ]]; then
+    echo "online/laravel is missing — run:" >&2
+    echo "  ./scripts/sync-online-changed.sh   # incremental (fast)" >&2
+    echo "  ./scripts/deploy-cpanel.sh --build api   # full package" >&2
     exit 1
   fi
 }
 
 sync_public() {
-  ensure_online
+  ensure_public_online
   echo "==> Sync public_html → $REMOTE:$DEPLOY_REMOTE_PUBLIC"
-  RSYNC_SSH="$RSYNC_RSH" "${RSYNC[@]}" "${PUBLIC_EXCLUDES[@]}" \
+  "${RSYNC[@]}" "${PUBLIC_EXCLUDES[@]}" \
     "$PUBLIC_SRC/" "$REMOTE:$DEPLOY_REMOTE_PUBLIC/"
 }
 
 sync_laravel() {
-  ensure_online
+  ensure_laravel_online
   echo "==> Sync laravel → $REMOTE:$DEPLOY_REMOTE_LARAVEL"
-  RSYNC_SSH="$RSYNC_RSH" "${RSYNC[@]}" "${LARAVEL_EXCLUDES[@]}" \
+  "${RSYNC[@]}" "${LARAVEL_EXCLUDES[@]}" \
     "$LARAVEL_SRC/" "$REMOTE:$DEPLOY_REMOTE_LARAVEL/"
 }
 
@@ -143,7 +163,7 @@ upload_zip() {
     run_build
   fi
   echo "==> Upload $zip → $REMOTE:~/"
-  RSYNC_SSH="$RSYNC_RSH" rsync -avz --progress "$zip" "$REMOTE:~/bookstore-cpanel.zip"
+  rsync -avz --progress "$zip" "$REMOTE:~/bookstore-cpanel.zip"
   echo "Extract in cPanel File Manager or SSH: unzip -o ~/bookstore-cpanel.zip -d ~"
 }
 
@@ -184,11 +204,13 @@ sync_one_file() {
   remote_dir="$(dirname "$remote_target")"
   echo "==> Upload $path → $REMOTE:$remote_target"
   "${SSH_BASE[@]}" "$REMOTE" "mkdir -p $(printf '%q' "$remote_dir")"
-  RSYNC_SSH="$RSYNC_RSH" rsync -avz "$path" "$REMOTE:$remote_target"
+  rsync -avz "$path" "$REMOTE:$remote_target"
 }
 
 if [[ $BUILD -eq 1 ]]; then
   run_build
+elif [[ $SYNC_CHANGED -eq 1 ]]; then
+  run_sync_changed
 fi
 
 case "$CMD" in

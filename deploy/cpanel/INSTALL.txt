@@ -5,32 +5,63 @@ Site: https://bookstore.tabibsyria.com
 API:  https://bookstore.tabibsyria.com/index.php/api/v1
       (also /api/v1 if .htaccess rewrite is enabled)
 
-Layout on the server
---------------------
-/home/USERNAME/laravel/       API application, database files, and covers
-/home/USERNAME/public_html/   web root (this package public_html + SPA)
+Layout on the server (subdomain, not main domain)
+-------------------------------------------------
+Most accounts have a main site at ~/public_html for the primary domain.
+The bookstore subdomain uses its own document root beside that — do not deploy into
+the main ~/public_html unless that subdomain is pointed there on purpose.
 
-Point the subdomain document root at public_html.
-The laravel folder must NOT be inside public_html (sibling or parent path).
+Example on this host (cPanel home may be /home1/USERNAME, not /home/USERNAME):
+
+  /home1/kplzuhte/public_html/                    main / other sites — do not deploy bookstore here
+  /home1/kplzuhte/bookstore.tabibsyria.com/        bookstore subdomain document root
+  /home1/kplzuhte/laravel/                         bookstore API + uploads (sibling of subdomain folder)
+
+Upload package laravel/* → ~/laravel and public_html/* → ~/bookstore.tabibsyria.com/
+(confirm Document Root in cPanel → Domains).
+
+If ~/laravel does not exist yet, create it at the same level as bookstore.tabibsyria.com
+and public_html, then upload the laravel package there.
+
+Cover symlink (inside the subdomain folder only)
+------------------------------------------------
+  cd /home1/kplzuhte/bookstore.tabibsyria.com
+  ln -sfn ../laravel/storage/app/public storage
+
+If the API lives at bookstore.tabibsyria.com/laravel/ instead:
+  ln -sfn laravel/storage/app/public storage
+
+Optional laravel-path.txt in the subdomain root (one line), e.g.:
+  /home1/kplzuhte/laravel
+
+Photos URL: https://bookstore.tabibsyria.com/storage/covers/...
+(not /laravel/storage/app/public/...)
+
+One copy of each image on disk
+--------------------------------
+Uploads are saved only under laravel/storage/app/public/. The subdomain serves the
+same files through a storage symlink — there is no second copy under the API tree
+and the site tree. Set APP_URL in laravel/.env to the subdomain (e.g.
+https://bookstore.tabibsyria.com) so new uploads store the full image URL in MySQL.
 
 Web-ready checklist (before going live)
 ---------------------------------------
 [ ] PHP 8.2+ with extensions: openssl, mbstring, pdo_mysql, fileinfo, gd
 [ ] .htaccess allowed (Apache AllowOverride)
     Do not add AddHandler / ea-php lines to this .htaccess. On this host that overrides PHP-FPM and makes index.php return 404, so the API stops.
-[ ] Symlink: public_html/storage → ../laravel/storage/app/public (book covers)
+[ ] Symlink storage in the SUBDOMAIN document root → ~/laravel/storage/app/public
+    (see "Cover symlink" above — not in the main domain public_html)
 [ ] laravel/.env configured (APP_URL, DB_*, JWT_SECRET, CORS_ALLOWED_ORIGINS)
 [ ] laravel/storage and laravel/bootstrap/cache writable (775)
 [ ] bootstrap/cache empty after deploy (no shipped config.php cache)
 
 First-time deploy
 -----------------
-1. Upload bookstore-cpanel.zip to home, extract (contains only public_html/ and laravel/).
-2. Copy public_html/* into the subdomain document root.
-3. Place laravel beside public_html (or set laravel-path.txt from the example file).
-4. Create cover symlink from the site root:
-     ln -sfn ../laravel/storage/app/public storage
-   (adjust path if laravel lives elsewhere.)
+1. Upload bookstore-cpanel.zip to home, extract (public_html/ and laravel/ folders).
+2. Merge laravel/ into ~/laravel (keep existing .env on updates).
+3. Copy public_html/* into the subdomain document root (cPanel shows the path).
+4. Create the storage symlink inside that subdomain root (see "Cover symlink").
+5. Optional: copy laravel-path.txt.example → laravel-path.txt with /home/USER/laravel
 5. Keep existing laravel/.env on updates; new install: cp laravel/.env.example .env
 6. Import DB (first time): laravel/database/create_tables.sql then optionally mongodb_data.sql
 7. In laravel/: php artisan migrate --force

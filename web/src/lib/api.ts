@@ -354,9 +354,9 @@ export const admin = {
     list: (params?: Record<string, string | number>) =>
       api.get<ApiResponse<PaginatedResponse<Author>>>('/admin/authors', { params }),
     get: (id: string) => api.get<ApiResponse<Author>>(`/admin/authors/${id}`),
-    create: (data: { name: string; biography?: string; date_of_birth?: string; date_of_death?: string; photo?: string }) =>
+    create: (data: { name: string; biography?: string; date_of_birth?: string; date_of_death?: string; photo?: string | null }) =>
       api.post<ApiResponse<Author>>('/admin/authors', data),
-    update: (id: string, data: { name?: string; biography?: string; date_of_birth?: string; date_of_death?: string; photo?: string }) =>
+    update: (id: string, data: { name?: string; biography?: string; date_of_birth?: string; date_of_death?: string; photo?: string | null }) =>
       api.put<ApiResponse<Author>>(`/admin/authors/${id}`, data),
     delete: (id: string) => api.delete<ApiResponse<null>>(`/admin/authors/${id}`),
   },

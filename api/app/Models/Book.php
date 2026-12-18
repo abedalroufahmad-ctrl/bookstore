@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\AcceptsNativeJson;
+use App\Support\PublicStorage;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use MongoDB\Laravel\Eloquent\Model;
@@ -184,5 +186,21 @@ class Book extends Model
     public function publishers(): BelongsToMany
     {
         return $this->belongsToMany(Publisher::class, null, 'publisher_ids');
+    }
+
+    protected function coverImage(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => PublicStorage::presentMediaUrl($value),
+            set: fn (?string $value) => PublicStorage::persistMediaUrl($value),
+        );
+    }
+
+    protected function coverImageThumb(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => PublicStorage::presentMediaUrl($value),
+            set: fn (?string $value) => PublicStorage::persistMediaUrl($value),
+        );
     }
 }

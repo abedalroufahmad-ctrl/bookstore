@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { admin } from '../lib/api'
 import { useTranslation } from 'react-i18next'
-import { Pagination } from '../components/Pagination'
+import { parseHomepageBlocks, type HomepageBlock } from '../contexts/settingsUtils'
 import { useAuth } from '../contexts/authContextCore'
 import { formatBookPrice } from '../lib/utils'
 

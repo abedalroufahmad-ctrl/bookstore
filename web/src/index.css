@@ -1121,7 +1121,8 @@ textarea::placeholder {
   min-height: 260px;
   padding: 16px;
   border-radius: 24px;
-  background: #111827;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1135,7 +1136,7 @@ textarea::placeholder {
 }
 
 .product-row__fallback {
-  color: #f8fafc;
+  color: var(--color-text-strong);
   font-size: 1.4rem;
   font-weight: 800;
   text-align: center;

@@ -35,6 +35,7 @@ mkdir -p \
   "$LARAVEL/storage/framework/sessions" \
   "$LARAVEL/storage/framework/views" \
   "$LARAVEL/storage/logs" \
+  "$LARAVEL/storage/app/public" \
   "$LARAVEL/bootstrap/cache"
 
 if [[ ! -f "$LARAVEL/.env" ]]; then
@@ -54,6 +55,10 @@ echo "==> Build web (production API path)"
 (cd "$WEB" && VITE_API_URL=/index.php/api/v1 npm run build)
 
 echo "==> Copy static site → online/public_html (keep index.php)"
+# A storage symlink into laravel/ would let --delete remove the API tree.
+if [[ -L "$PUBLIC/storage" ]]; then
+  rm "$PUBLIC/storage"
+fi
 rsync -a --delete \
   --exclude 'index.php' \
   --exclude 'laravel-path.txt' \
@@ -73,14 +78,18 @@ cp "$CPANEL/laravel.env.cpanel.example" "$LARAVEL/.env.cpanel.example"
 cat > "$ONLINE/README.txt" <<'EOF'
 Bookstore — cPanel upload package (MySQL / api2)
 
-  public_html/   Document root for your domain or subdomain
-  laravel/       API (outside public_html on the server)
+  public_html/   Files for the subdomain document root (not the account's main public_html)
+  laravel/       API beside the subdomain folder (e.g. ~/laravel on the server)
   INSTALL.txt    Full deployment steps (not inside the zip)
   bookstore-cpanel.zip   Only public_html/ + laravel/ — extract in cPanel home
 
 Rebuild: ./scripts/build-online-package.sh from the dev repo.
 EOF
 
+# Site /storage is served from Laravel's public disk (symlink on the server).
+if [[ -e "$PUBLIC/storage" && ! -L "$PUBLIC/storage" ]]; then
+  rm -rf "$PUBLIC/storage"
+fi
 ln -sfn ../laravel/storage/app/public "$PUBLIC/storage"
 
 echo "==> Strip cached config from deploy bundle"

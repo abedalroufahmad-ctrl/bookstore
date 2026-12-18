@@ -95,27 +95,45 @@ function sitePath(pathname: string): string {
   return `${base}${path}`
 }
 
+/** Map cPanel filesystem paths to the public /storage URL the site serves. */
+export function canonicalStoragePath(pathname: string): string {
+  const withSlash = pathname.startsWith('/') ? pathname : `/${pathname}`
+  const fromDisk = withSlash.match(/\/storage\/app\/public\/(.+)$/i)
+  if (fromDisk) return `/storage/${fromDisk[1]}`
+  const fromLaravel = withSlash.match(/\/laravel\/storage\/app\/public\/(.+)$/i)
+  if (fromLaravel) return `/storage/${fromLaravel[1]}`
+  return withSlash
+}
+
 export function resolveCoverUrl(path: string | undefined, apiBase?: string): string {
   if (!path) return ''
   if (path.startsWith('http://') || path.startsWith('https://')) {
     try {
       const url = new URL(path)
+      const publicPath = canonicalStoragePath(url.pathname)
       const pageOrigin = typeof window !== 'undefined' ? window.location.origin : ''
       // Use a site path when the API origin differs from the page (localhost:8000 vs :5173, or a subdirectory deploy).
       if (pageOrigin && url.origin !== pageOrigin) {
-        return sitePath(url.pathname)
+        return sitePath(publicPath)
       }
       if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-        return sitePath(url.pathname)
+        return sitePath(publicPath)
+      }
+      if (publicPath !== url.pathname) {
+        return sitePath(publicPath)
       }
       return path
     } catch {
       return path
     }
   }
+  const normalizedPath = canonicalStoragePath(path.startsWith('/') ? path : `/${path}`)
+  // Uploads live on the API disk; Vite proxies /storage to the API in dev.
+  if (normalizedPath === '/storage' || normalizedPath.startsWith('/storage/')) {
+    return sitePath(normalizedPath)
+  }
   const base = apiBase || import.meta.env.VITE_API_URL || '/api/v1'
   const baseWithoutApi = base.replace(/\/api\/v1$/, '')
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
   return baseWithoutApi ? `${baseWithoutApi}${normalizedPath}` : sitePath(normalizedPath)
 }
 

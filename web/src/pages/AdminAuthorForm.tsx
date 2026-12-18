@@ -53,7 +53,7 @@ export function AdminAuthorForm() {
         biography: data.biography.trim() || undefined,
         date_of_birth: data.date_of_birth || undefined,
         date_of_death: data.date_of_death || undefined,
-        photo: data.photo || undefined,
+        photo: data.photo.trim() || undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-authors'] })
@@ -71,7 +71,7 @@ export function AdminAuthorForm() {
         biography: data.biography.trim() || undefined,
         date_of_birth: data.date_of_birth || undefined,
         date_of_death: data.date_of_death || undefined,
-        photo: data.photo || undefined,
+        photo: data.photo.trim() || undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-authors'] })

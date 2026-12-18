@@ -30,6 +30,7 @@ $candidates = array_merge($candidates, [
     __DIR__.'/laravel',
     dirname(__DIR__).'/laravel',
     dirname(__DIR__, 2).'/laravel',
+    dirname(__DIR__, 3).'/laravel',
 ]);
 
 $laravel = null;

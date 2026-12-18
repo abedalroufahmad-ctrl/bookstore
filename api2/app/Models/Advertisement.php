@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\PresentsDocumentId;
+use App\Support\PublicStorage;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -42,5 +44,13 @@ class Advertisement extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
+    }
+
+    protected function image(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => PublicStorage::presentMediaUrl($value),
+            set: fn (?string $value) => PublicStorage::persistMediaUrl($value),
+        );
     }
 }

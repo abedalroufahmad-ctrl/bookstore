@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { CatalogKind, CatalogLayout, WeightUnit } from './settingsContextCore'
+import type { CatalogKind, CatalogLayout, HomepageBlock, HomepageBlockId, WeightUnit } from './settingsContextCore'
 
 export const GRAMS_TO_UNIT: Record<WeightUnit, number> = {
   g: 1,
@@ -68,4 +68,31 @@ export function parseCatalogLayout(
 
 export function catalogGridStyle(perRow: number): CSSProperties {
   return { ['--catalog-cols' as string]: String(clampInt(perRow, 3, 1, 8)) }
+}
+
+const HOMEPAGE_BLOCK_IDS: HomepageBlockId[] = ['hero', 'chooser', 'advertisements', 'featured', 'newest']
+
+export function defaultHomepageBlocks(): HomepageBlock[] {
+  return HOMEPAGE_BLOCK_IDS.map((id) => ({ id, enabled: true }))
+}
+
+export function parseHomepageBlocks(raw: unknown): HomepageBlock[] {
+  const defaults = defaultHomepageBlocks()
+  if (!Array.isArray(raw)) return defaults
+  const seen = new Set<string>()
+  const blocks: HomepageBlock[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const id = String((item as { id?: unknown }).id ?? '')
+    if (!HOMEPAGE_BLOCK_IDS.includes(id as HomepageBlockId) || seen.has(id)) continue
+    seen.add(id)
+    blocks.push({
+      id: id as HomepageBlockId,
+      enabled: Boolean((item as { enabled?: unknown }).enabled ?? true),
+    })
+  }
+  for (const block of defaults) {
+    if (!seen.has(block.id)) blocks.push(block)
+  }
+  return blocks
 }

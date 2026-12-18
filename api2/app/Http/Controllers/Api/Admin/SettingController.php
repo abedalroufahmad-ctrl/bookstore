@@ -84,6 +84,7 @@ class SettingController extends BaseApiController
             'categories_per_row' => $this->intSetting($settings, 'categories_per_row', 3, 1, 8),
             'warehouses_per_page' => $this->intSetting($settings, 'warehouses_per_page', 28, 1, 100),
             'warehouses_per_row' => $this->intSetting($settings, 'warehouses_per_row', 3, 1, 8),
+            'homepage_blocks' => Setting::homepageBlocks($settings['homepage_blocks'] ?? null),
             'payment_methods' => $paymentMethods,
         ];
     }
@@ -122,6 +123,9 @@ class SettingController extends BaseApiController
             'categories_per_row' => ['sometimes', 'integer', 'min:1', 'max:8'],
             'warehouses_per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'warehouses_per_row' => ['sometimes', 'integer', 'min:1', 'max:8'],
+            'homepage_blocks' => ['sometimes', 'array', 'min:1'],
+            'homepage_blocks.*.id' => ['required', 'string', 'in:hero,chooser,advertisements,featured,newest'],
+            'homepage_blocks.*.enabled' => ['sometimes', 'boolean'],
             'payment_methods' => ['sometimes', 'array'],
             'payment_methods.*.id' => ['required', 'string', 'max:50'],
             'payment_methods.*.name' => ['required', 'string', 'max:255'],
@@ -157,6 +161,9 @@ class SettingController extends BaseApiController
         }
 
         foreach ($validated as $key => $value) {
+            if ($key === 'homepage_blocks' && is_array($value)) {
+                $value = Setting::homepageBlocks($value);
+            }
             if ($key === 'payment_methods' && is_array($value)) {
                 $value = array_values(array_map(function ($item) {
                     return [
