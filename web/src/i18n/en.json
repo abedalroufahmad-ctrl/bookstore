@@ -310,7 +310,9 @@
       "create": "Add advertisement",
       "saved": "Advertisement saved.",
       "saveFailed": "Could not save the advertisement.",
-      "empty": "No advertisements yet."
+      "empty": "No advertisements yet.",
+      "moveUp": "Up",
+      "moveDown": "Down"
     },
     "publisherReports": "Reports",
     "publisherReportsHint": "View totals for books, authors, warehouses, categories, and orders",

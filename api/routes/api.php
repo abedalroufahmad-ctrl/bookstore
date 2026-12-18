@@ -198,6 +198,7 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
             Route::get('advertisements', [AdvertisementController::class, 'index']);
             Route::post('advertisements', [AdvertisementController::class, 'store']);
             Route::post('advertisements/image', [AdvertisementController::class, 'uploadImage']);
+            Route::put('advertisements/order', [AdvertisementController::class, 'reorder']);
             Route::put('advertisements/{id}', [AdvertisementController::class, 'update']);
             Route::delete('advertisements/{id}', [AdvertisementController::class, 'destroy']);
 

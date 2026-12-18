@@ -31,10 +31,24 @@ class AdvertisementController extends BaseApiController
         $ads = Advertisement::query()
             ->with('book')
             ->orderBy('sort_order')
-            ->orderByDesc('_id')
+            ->orderBy('_id')
             ->get();
 
         return $this->successResponse($ads->map(fn (Advertisement $ad) => $this->present($ad))->values());
+    }
+
+    public function reorder(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['required'],
+        ]);
+
+        foreach (array_values($data['ids']) as $index => $id) {
+            Advertisement::query()->whereKey($id)->update(['sort_order' => $index]);
+        }
+
+        return $this->successResponse(null, 'Order updated');
     }
 
     public function store(Request $request): JsonResponse

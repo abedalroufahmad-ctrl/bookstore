@@ -460,6 +460,8 @@ export const admin = {
       api.post<ApiResponse<Advertisement>>('/admin/advertisements', data),
     update: (id: string, data: AdvertisementInput) =>
       api.put<ApiResponse<Advertisement>>(`/admin/advertisements/${id}`, data),
+    reorder: (ids: string[]) =>
+      api.put<ApiResponse<null>>('/admin/advertisements/order', { ids }),
     delete: (id: string) => api.delete<ApiResponse<null>>(`/admin/advertisements/${id}`),
     uploadImage: (file: File) => {
       const form = new FormData()

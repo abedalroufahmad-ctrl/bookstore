@@ -95,6 +95,17 @@ export function AdminAdvertisements() {
     },
   })
 
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => admin.advertisements.reorder(ids),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['admin-advertisements'] })
+      await queryClient.invalidateQueries({ queryKey: ['advertisements'] })
+    },
+    onError: (err: { response?: { data?: { message?: string } } }) => {
+      setError(err.response?.data?.message || t('admin.ads.saveFailed'))
+    },
+  })
+
   if (role !== 'manager') return <Navigate to="/admin" replace />
 
   const items = Array.isArray(data) ? data : []
@@ -298,7 +309,7 @@ export function AdminAdvertisements() {
 
       <div className="space-y-3">
         {isLoading && <p className="text-sm text-slate-500">{t('common.loading')}</p>}
-        {items.map((ad) => (
+        {items.map((ad, index) => (
           <article key={ad._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
             <div>
               <p className="text-xs uppercase tracking-wide text-slate-500">{t(`admin.ads.kind${ad.kind === 'book' ? 'Book' : ad.kind === 'news' ? 'News' : 'Service'}`)}</p>
@@ -306,6 +317,32 @@ export function AdminAdvertisements() {
               <p className="text-sm text-slate-500">{ad.is_active ? t('admin.ads.active') : t('admin.ads.hidden')}</p>
             </div>
             <div className="flex gap-2">
+              <button
+                type="button"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40"
+                disabled={index === 0 || reorder.isPending}
+                onClick={() => {
+                  const next = [...items]
+                  const [item] = next.splice(index, 1)
+                  next.splice(index - 1, 0, item)
+                  reorder.mutate(next.map((entry) => entry._id))
+                }}
+              >
+                {t('admin.ads.moveUp')}
+              </button>
+              <button
+                type="button"
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40"
+                disabled={index === items.length - 1 || reorder.isPending}
+                onClick={() => {
+                  const next = [...items]
+                  const [item] = next.splice(index, 1)
+                  next.splice(index + 1, 0, item)
+                  reorder.mutate(next.map((entry) => entry._id))
+                }}
+              >
+                {t('admin.ads.moveDown')}
+              </button>
               <button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" onClick={() => startEdit(ad)}>{t('common.edit', 'Edit')}</button>
               <button type="button" className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700" onClick={() => remove.mutate(ad._id)}>{t('common.delete', 'Delete')}</button>
             </div>
