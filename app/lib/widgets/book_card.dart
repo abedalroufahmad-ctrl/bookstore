@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_service.dart';
@@ -6,7 +6,6 @@ import '../config.dart';
 import '../l10n/app_localizations.dart';
 import '../models/book.dart';
 import '../providers/auth_provider.dart';
-import '../providers/currency_provider.dart';
 import '../providers/currency_provider.dart';
 import '../theme.dart';
 import '../utils/price_format.dart';

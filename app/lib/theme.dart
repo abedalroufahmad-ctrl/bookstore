@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Navy palette (matches the web `--color-navy-*` tokens in `web/src/index.css`).
@@ -355,8 +355,7 @@ ThemeData buildDarkTheme() {
   );
 }
 
-/// google_fonts 9 returns `material_ui` [TextTheme], a different type than
-/// `package:flutter/material.dart`. Apply Cairo per style instead.
+/// google_fonts 9 returns `material_ui` [TextTheme]. Apply Cairo per style.
 TextTheme _cairoTextTheme(TextTheme base) {
   return TextTheme(
     displayLarge: GoogleFonts.cairo(textStyle: base.displayLarge),
