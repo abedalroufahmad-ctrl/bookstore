@@ -1,4 +1,11 @@
 pluginManagement {
+    // The Flutter SDK included build compiles against AGP 9.1.1, which is not
+    // published. Pin it to 9.1.0 before that build is configured. A property in
+    // gradle.properties is not visible to the included build.
+    val agpOverride = HashMap(settings.startParameter.projectProperties)
+    agpOverride["flutter.internal.agpVersion"] = "9.1.0"
+    settings.startParameter.setProjectProperties(agpOverride)
+
     val flutterSdkPath =
         run {
             val properties = java.util.Properties()

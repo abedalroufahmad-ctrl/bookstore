@@ -1,0 +1,33 @@
+# Bookstore — cPanel / Apache (public_html + index.php API bootstrap)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # /api/v1/... → /index.php/api/v1/... (when mod_rewrite is allowed)
+    RewriteRule ^api/(.*)$ index.php/api/$1 [L,QSA]
+
+    RewriteRule ^index\.php - [L]
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # React SPA client routes
+    RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+Options -Indexes
+
+<FilesMatch "(?i)^\.">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "(?i)\.(env|sql|log|sh)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>

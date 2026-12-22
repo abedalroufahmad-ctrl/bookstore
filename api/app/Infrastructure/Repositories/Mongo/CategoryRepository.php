@@ -39,6 +39,14 @@ class CategoryRepository implements CategoryRepositoryInterface
             });
         }
 
+        if (! empty($filters['roots_only'])) {
+            $query->whereNull('parent_id');
+        }
+
+        if (array_key_exists('parent_id', $filters) && $filters['parent_id'] !== null && $filters['parent_id'] !== '') {
+            $query->where('parent_id', (string) $filters['parent_id']);
+        }
+
         $paginator = $query->orderBy('dewey_code')->paginate($perPage);
 
         if (! empty($filters['with_books_count'])) {

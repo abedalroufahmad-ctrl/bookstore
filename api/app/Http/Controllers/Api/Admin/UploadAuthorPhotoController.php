@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseApiController;
+use App\Support\PublicStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class UploadAuthorPhotoController extends BaseApiController
 {
@@ -29,9 +31,11 @@ class UploadAuthorPhotoController extends BaseApiController
             $baseName.'.'.$ext,
             'public'
         );
+        if (! is_string($path) || $path === '') {
+            throw new HttpException(422, 'Could not store the uploaded image.');
+        }
 
-        $base = rtrim(config('app.url'), '/');
-        $url = $base.'/storage/'.$path;
+        $url = PublicStorage::urlForDiskPath($path);
 
         return $this->successResponse(['photo' => $url]);
     }

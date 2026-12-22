@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api_service.dart';
@@ -89,7 +89,7 @@ class _AdminBookFormScreenState extends State<AdminBookFormScreen> {
       (m['_id'] ?? m['id'] ?? '').toString();
 
   String _categoryLabelOf(Category c) {
-    final title = (c.subjectTitleEn ?? c.subjectTitleAr ?? '').trim();
+    final title = c.displayTitle(AppLocalizations.of(context).locale.languageCode);
     final code = (c.deweyCode ?? '').trim();
     if (title.isNotEmpty && code.isNotEmpty) return '$title ($code)';
     if (title.isNotEmpty) return title;

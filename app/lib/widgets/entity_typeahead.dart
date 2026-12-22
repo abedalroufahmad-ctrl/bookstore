@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Search-as-you-type picker with chips and optional "create new" action.
 class EntityTypeahead extends StatefulWidget {

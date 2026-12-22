@@ -10,6 +10,10 @@ class EmployeeSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new \RuntimeException('EmployeeSeeder is disabled in production.');
+        }
+
         $warehouse = Warehouse::first() ?? Warehouse::create([
             'name' => 'Main Warehouse',
             'address' => '123 Storage St',

@@ -1,0 +1,5 @@
+# Copy to laravel-path.txt in the subdomain document root if index.php cannot find the API.
+# One line only: absolute path to the laravel folder on the server.
+#
+# API folder on the server (one line, no #). Example for /home1/ layouts:
+/home1/kplzuhte/laravel

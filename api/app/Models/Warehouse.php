@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AcceptsNativeJson;
 use App\Models\Concerns\BustsCatalogCache;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,7 @@ use MongoDB\Laravel\Eloquent\Model;
  */
 class Warehouse extends Model
 {
+    use AcceptsNativeJson;
     use BustsCatalogCache;
 
     protected $connection = 'mongodb';

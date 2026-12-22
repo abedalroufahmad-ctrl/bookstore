@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Order\Interfaces\OrderServiceInterface;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Services\PayPalService;
+use App\Support\CurrencyAmount;
+use App\Support\PayPalCaptureMatch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Stripe\Webhook;
 
 /**
  * Payment gateway webhooks. Fail closed when signatures cannot be verified.
@@ -51,7 +53,35 @@ class WebhookController extends BaseApiController
             $object = $data['data']['object'] ?? [];
             $orderId = $object['metadata']['order_id'] ?? null;
             $transactionId = $object['id'] ?? null;
-            if ($orderId) {
+            $order = is_string($orderId) && $orderId !== ''
+                ? $this->orderService->getOrderById($orderId)
+                : null;
+            $expectedCurrency = strtoupper((string) ($order?->currency_code ?? config('services.stripe.currency', 'USD')));
+            $expectedAmount = $order ? CurrencyAmount::minorUnits((float) $order->total, $expectedCurrency) : -1;
+            if (
+                ! $order
+                || ! in_array((string) ($order->payment_method ?? ''), ['stripe', 'card'], true)
+                || (int) ($object['amount_received'] ?? -1) !== $expectedAmount
+                || strtoupper((string) ($object['currency'] ?? '')) !== $expectedCurrency
+                || ! is_string($transactionId)
+                || $transactionId === ''
+            ) {
+                Log::warning('Stripe payment intent did not match an expected order', [
+                    'order_id' => $orderId,
+                    'payment_intent_id' => $transactionId,
+                ]);
+
+                return $this->successResponse(null, 'OK');
+            }
+
+            if ((string) ($order->payment_status ?? '') !== 'paid') {
+                if (OrderStatus::normalizeStored((string) $order->status) !== OrderStatus::AwaitingCustomerConfirmation) {
+                    Log::warning('Stripe payment intent arrived for an order not awaiting confirmation', [
+                        'order_id' => $orderId,
+                    ]);
+
+                    return $this->successResponse(null, 'OK');
+                }
                 $this->orderService->markOrderPaymentPaid($orderId, $transactionId);
             }
         }
@@ -81,7 +111,14 @@ class WebhookController extends BaseApiController
             }
             $transactionId = is_string($resource['id'] ?? null) ? $resource['id'] : null;
             if (is_string($customId) && $customId !== '') {
-                $ids = array_filter(array_map('trim', explode(',', $customId)));
+                $ids = array_values(array_filter(array_map('trim', explode(',', $customId))));
+                if (! $this->paypalCaptureMatchesOrders($ids, $resource)) {
+                    Log::warning('PayPal webhook capture did not match order totals', [
+                        'order_ids' => $ids,
+                    ]);
+
+                    return $this->successResponse(null, 'OK');
+                }
                 try {
                     $this->orderService->markPayPalOrdersPaid($ids, $transactionId);
                 } catch (\Throwable $e) {
@@ -93,19 +130,57 @@ class WebhookController extends BaseApiController
         return $this->successResponse(null, 'OK');
     }
 
+    /**
+     * @param  list<string>  $ids
+     * @param  array<string, mixed>  $resource
+     */
+    private function paypalCaptureMatchesOrders(array $ids, array $resource): bool
+    {
+        $amount = $resource['amount'] ?? null;
+        $capturedAmount = is_array($amount) && is_numeric($amount['value'] ?? null)
+            ? (float) $amount['value']
+            : null;
+        $capturedCurrency = is_array($amount) && is_string($amount['currency_code'] ?? null)
+            ? strtoupper($amount['currency_code'])
+            : null;
+
+        $orders = [];
+        foreach ($ids as $id) {
+            $order = $this->orderService->getOrderById($id);
+            if (! $order || (string) ($order->payment_method ?? '') !== 'paypal') {
+                return false;
+            }
+            $orders[] = $order;
+        }
+
+        return PayPalCaptureMatch::matchesOrders($orders, $capturedAmount, $capturedCurrency);
+    }
+
     private function verifyStripeSignature(string $payload, string $sig, string $secret): bool
     {
-        if (! class_exists(Webhook::class)) {
-            // Without Stripe SDK, require HMAC header match against raw payload timestamp scheme is unavailable.
-            return false;
+        $timestamp = null;
+        $signatures = [];
+        foreach (explode(',', $sig) as $part) {
+            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, '');
+            if ($key === 't' && ctype_digit($value)) {
+                $timestamp = (int) $value;
+            } elseif ($key === 'v1' && $value !== '') {
+                $signatures[] = $value;
+            }
         }
-        try {
-            Webhook::constructEvent($payload, $sig, $secret);
 
-            return true;
-        } catch (\Throwable) {
+        if ($timestamp === null || abs(now()->timestamp - $timestamp) > 300 || $signatures === []) {
             return false;
         }
+
+        $expected = hash_hmac('sha256', $timestamp.'.'.$payload, $secret);
+        foreach ($signatures as $signature) {
+            if (hash_equals($expected, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

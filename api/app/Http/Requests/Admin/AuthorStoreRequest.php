@@ -18,7 +18,7 @@ class AuthorStoreRequest extends BaseFormRequest
             'biography' => ['nullable', 'string'],
             'date_of_birth' => ['nullable', 'date'],
             'date_of_death' => ['nullable', 'date'],
-            'photo' => ['nullable', 'string', 'url'],
+            'photo' => AuthorPhoto::rules(),
         ];
     }
 }

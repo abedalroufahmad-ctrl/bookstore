@@ -1,6 +1,10 @@
 #!/usr/bin/env php
 <?php
 
+// PHP 8.6 deprecates spl_object_hash(), which Laravel 11 still calls during boot.
+// Hide deprecations before Laravel's error handler is installed so `artisan` stays readable.
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
 use Illuminate\Contracts\Console\Kernel;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\ConsoleOutput;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api/api_service.dart';
 import '../l10n/app_localizations.dart';
@@ -239,10 +239,9 @@ class _AdminCategoriesScreenState extends State<AdminCategoriesScreen> {
                           itemCount: _categories.length,
                           itemBuilder: (context, i) {
                             final c = _categories[i];
-                            final title = c.subjectTitleEn ??
-                                c.subjectTitleAr ??
-                                c.deweyCode ??
-                                c.id;
+                            final title = c.displayTitle(t.locale.languageCode).isNotEmpty
+                                ? c.displayTitle(t.locale.languageCode)
+                                : c.id;
                             final subtitle = [
                               c.deweyCode,
                               if (c.subjectTitleAr != null &&

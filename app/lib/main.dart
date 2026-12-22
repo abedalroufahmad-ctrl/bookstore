@@ -1,10 +1,9 @@
-// Test edit
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
+import 'providers/currency_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/theme_provider.dart';
@@ -17,6 +16,7 @@ import 'screens/author_books_screen.dart';
 import 'screens/author_list_screen.dart';
 import 'screens/category_books_screen.dart';
 import 'screens/category_list_screen.dart';
+import 'screens/category_subcategories_screen.dart';
 import 'screens/warehouse_books_screen.dart';
 import 'screens/warehouse_list_screen.dart';
 import 'screens/publisher_books_screen.dart';
@@ -55,6 +55,7 @@ class BookStoreApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => CurrencyProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => ProfileProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
@@ -67,11 +68,9 @@ class BookStoreApp extends StatelessWidget {
             theme: buildLightTheme(),
             darkTheme: buildDarkTheme(),
             themeMode: themeProvider.themeMode,
-            localizationsDelegates: const [
+            localizationsDelegates: [
               AppLocalizations.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: const [
               Locale('ar', ''),
@@ -91,6 +90,10 @@ class BookStoreApp extends StatelessWidget {
               '/orders': (context) => const OrdersScreen(),
               '/authors': (context) => const AuthorListScreen(),
               '/categories': (context) => const CategoryListScreen(),
+              '/category-parent': (context) {
+                final parentId = ModalRoute.of(context)!.settings.arguments as String;
+                return CategorySubcategoriesScreen(parentId: parentId);
+              },
               '/warehouses': (context) => const WarehouseListScreen(),
               '/publishers': (context) => const PublisherListScreen(),
               '/admin': (context) => const AdminDashboardScreen(),

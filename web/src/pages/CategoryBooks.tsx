@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { cursorForNextCatalogPage } from '../lib/catalogCursor'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { categories as categoriesApi, books as booksApi } from '../lib/api'
-import { getPublisherEntries, getWarehouseId } from '../lib/utils'
+import { categoryDisplayName, getPublisherEntries, getWarehouseId } from '../lib/utils'
 import { BookCard } from '../components/BookCard'
-import { catalogGridStyle, useSettings } from '../contexts/SettingsContext'
+import { useSettings } from '../contexts/settingsContextCore'
+import { catalogGridStyle } from '../contexts/settingsUtils'
 import { Pagination } from '../components/Pagination'
 import { useAddToCart } from '../hooks/useAddToCart'
 import type { Category, Book } from '../lib/api'
@@ -22,6 +24,7 @@ export function CategoryBooks() {
         setSearchParams(params)
     }
 
+    const queryClient = useQueryClient()
     const { t, i18n } = useTranslation()
     const { settings } = useSettings()
     const perPage = settings.books.per_page
@@ -36,10 +39,16 @@ export function CategoryBooks() {
         staleTime: 60_000,
     })
 
+    const booksQueryKey = ['books', 'category', id, search, perPage] as const
+    const cursor = page > 1
+        ? cursorForNextCatalogPage(queryClient, [...booksQueryKey, page - 1])
+        : undefined
+
     const { data: booksData, isLoading: booksLoading } = useQuery({
-        queryKey: ['books', 'category', id, page, search, perPage],
+        queryKey: [...booksQueryKey, page],
         queryFn: async () => {
             const params: Record<string, string | number> = { category_id: id!, page, per_page: perPage }
+            if (cursor) params.cursor = cursor
             if (search) params.search = search
             const res = await booksApi.list(params)
             return res.data
@@ -171,6 +180,10 @@ export function CategoryBooks() {
                             id={book._id}
                             title={book.title}
                             price={book.price}
+                            prices={book.prices}
+                            defaultCurrencyCode={book.publisher?.public_settings?.default_currency_code}
+                            currencyOptions={book.publisher?.public_settings?.currencies}
+                            currencySymbol={book.publisher?.public_settings?.currency_symbol}
                             coverImage={book.cover_image}
                             coverImageThumb={book.cover_image_thumb}
                             authorName={book.authors?.map((a) => a.name).join('، ')}
@@ -179,7 +192,7 @@ export function CategoryBooks() {
                             warehouseName={book.warehouse?.name}
                             warehouseId={getWarehouseId(book)}
                             weight={book.weight}
-                            categoryName={(book.category && (book.category.subject_title_en || book.category.subject_title_ar || book.category.dewey_code)) || undefined}
+                            categoryName={categoryDisplayName(book.category, i18n.language)}
                             discountPercent={book.discount_percent ?? 0}
                             globalDiscount={settings.global_discount ?? 0}
                             condition={book.condition}
