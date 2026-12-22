@@ -52,6 +52,9 @@ Web-ready checklist (before going live)
 [ ] Symlink storage in the SUBDOMAIN document root → ~/laravel/storage/app/public
     (see "Cover symlink" above — not in the main domain public_html)
 [ ] laravel/.env configured (APP_URL, DB_*, JWT_SECRET, CORS_ALLOWED_ORIGINS)
+[ ] APP_ENV=production and APP_DEBUG=false
+[ ] PayPal live credentials are set; production refuses sandbox simulation
+[ ] No bookstore.test staff accounts remain from local seeders
 [ ] laravel/storage and laravel/bootstrap/cache writable (775)
 [ ] bootstrap/cache empty after deploy (no shipped config.php cache)
 
@@ -67,7 +70,7 @@ First-time deploy
 7. In laravel/: php artisan migrate --force
 8. php artisan catalog:normalize-categories
 9. Delete all files in laravel/bootstrap/cache/
-10. Test: /index.php/api/v1/system-check and open the storefront (SPA routes need .htaccess)
+10. Open the storefront (SPA routes need .htaccess). Confirm login works. Do not expose diagnostic API routes.
 
 Code-only update
 ----------------
@@ -86,9 +89,9 @@ The uploaded JWT library uses PHP 8.3 syntax. Replace laravel/vendor/lcobucci/jw
 
 Login shows "authorization token" or never succeeds
 ---------------------------------------------------
-Open: https://bookstore.tabibsyria.com/index.php/api/v1/system-check
+Check laravel/storage/logs/laravel.log, then confirm laravel/.env has DB_* and JWT_SECRET without printing secret values.
 
-If database=false or jwt_secret_configured=false:
+If the database or JWT secret is not configured:
   1. cPanel → MySQL: note database name, user, password (user must have ALL PRIVILEGES on that DB).
   2. Edit laravel/.env: DB_HOST=localhost, DB_DATABASE, DB_USERNAME, DB_PASSWORD.
   3. SSH or Terminal: cd laravel && php artisan key:generate --force && php artisan jwt:secret --force

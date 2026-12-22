@@ -118,7 +118,7 @@ class PayPalController extends BaseApiController
 
     public function simulateSandboxPayment(string $id): JsonResponse
     {
-        if ($this->payPalService->mode() !== 'sandbox') {
+        if (app()->environment('production') || $this->payPalService->mode() !== 'sandbox') {
             return $this->errorResponse('Simulated payments are only available in PayPal Sandbox.', 403);
         }
 

@@ -58,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($this->app->environment('production')) {
+            config(['app.debug' => false]);
+        }
+
         // PHP 8.6 warns that Laravel 11 session handlers omit create_sid()/validateId().
         // Laravel turns that warning into an exception and every request returns 500.
         $previous = set_error_handler(function (int $level, string $message, string $file = '', int $line = 0) use (&$previous) {

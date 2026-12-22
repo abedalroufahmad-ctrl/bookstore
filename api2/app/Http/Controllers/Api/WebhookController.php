@@ -6,6 +6,7 @@ use App\Domain\Order\Interfaces\OrderServiceInterface;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Services\PayPalService;
 use App\Support\CurrencyAmount;
+use App\Support\PayPalCaptureMatch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -110,7 +111,14 @@ class WebhookController extends BaseApiController
             }
             $transactionId = is_string($resource['id'] ?? null) ? $resource['id'] : null;
             if (is_string($customId) && $customId !== '') {
-                $ids = array_filter(array_map('trim', explode(',', $customId)));
+                $ids = array_values(array_filter(array_map('trim', explode(',', $customId))));
+                if (! $this->paypalCaptureMatchesOrders($ids, $resource)) {
+                    Log::warning('PayPal webhook capture did not match order totals', [
+                        'order_ids' => $ids,
+                    ]);
+
+                    return $this->successResponse(null, 'OK');
+                }
                 try {
                     $this->orderService->markPayPalOrdersPaid($ids, $transactionId);
                 } catch (\Throwable $e) {
@@ -120,6 +128,32 @@ class WebhookController extends BaseApiController
         }
 
         return $this->successResponse(null, 'OK');
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  array<string, mixed>  $resource
+     */
+    private function paypalCaptureMatchesOrders(array $ids, array $resource): bool
+    {
+        $amount = $resource['amount'] ?? null;
+        $capturedAmount = is_array($amount) && is_numeric($amount['value'] ?? null)
+            ? (float) $amount['value']
+            : null;
+        $capturedCurrency = is_array($amount) && is_string($amount['currency_code'] ?? null)
+            ? strtoupper($amount['currency_code'])
+            : null;
+
+        $orders = [];
+        foreach ($ids as $id) {
+            $order = $this->orderService->getOrderById($id);
+            if (! $order || (string) ($order->payment_method ?? '') !== 'paypal') {
+                return false;
+            }
+            $orders[] = $order;
+        }
+
+        return PayPalCaptureMatch::matchesOrders($orders, $capturedAmount, $capturedCurrency);
     }
 
     private function verifyStripeSignature(string $payload, string $sig, string $secret): bool

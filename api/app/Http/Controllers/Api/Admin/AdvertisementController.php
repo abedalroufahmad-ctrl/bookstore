@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Api\BaseApiController;
+use App\Support\AdvertisementLink;
 use App\Support\PublicStorage;
 use App\Models\Advertisement;
 use App\Models\Book;
@@ -127,7 +128,11 @@ class AdvertisementController extends BaseApiController
             'bullets_en.*' => ['nullable', 'string', 'max:180'],
             'cta_label' => ['nullable', 'string', 'max:80'],
             'cta_label_en' => ['nullable', 'string', 'max:80'],
-            'link_url' => ['nullable', 'string', 'max:500'],
+            'link_url' => ['nullable', 'string', 'max:500', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! AdvertisementLink::isAllowed(is_string($value) ? $value : null)) {
+                    $fail('The link must be an http(s) URL or a site path that starts with /.');
+                }
+            }],
             'book_id' => ['nullable', 'string'],
             'image' => ['nullable', 'string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],

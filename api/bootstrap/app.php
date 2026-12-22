@@ -1,6 +1,8 @@
 <?php
 
 use App\Exceptions\Handler;
+use App\Http\Middleware\EnsureJwtGuardClaim;
+use App\Http\Middleware\ResetJwtToken;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\RestrictDirectSalesToScopedRoutes;
 use App\Http\Middleware\RestrictPublisherManagerToScopedRoutes;
@@ -30,8 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'force.json' => ForceJsonResponse::class,
             'jwt.auth' => Authenticate::class,
             'jwt.refresh' => RefreshToken::class,
+            'jwt.guard' => EnsureJwtGuardClaim::class,
         ]);
         $middleware->prependToGroup('api', [
+            ResetJwtToken::class,
             SetLocaleFromAcceptLanguage::class,
         ]);
         $middleware->appendToGroup('api', [

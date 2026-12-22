@@ -302,7 +302,7 @@
       "bulletsEn": "Points, one per line (English)",
       "cta": "Button label (Arabic)",
       "ctaEn": "Button label (English)",
-      "link": "Link (optional). A book ad opens the book when this is empty.",
+      "link": "Link (optional). Use an https URL or a site path starting with /. A book ad opens the book when this is empty.",
       "image": "Featured image",
       "active": "Shown on the website",
       "hidden": "Hidden",

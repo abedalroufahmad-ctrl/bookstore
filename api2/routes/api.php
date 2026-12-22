@@ -51,79 +51,8 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
     Route::get('settings', [SettingController::class, 'publicIndex']);
     Route::get('advertisements', [AdvertisementController::class, 'publicIndex']);
 
-    /** Isolates validation/DB issues from FormRequest (remove after deploy is stable). */
-    Route::post('customers/validate-ping', function (\Illuminate\Http\Request $request) {
-        try {
-            $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
-                'name' => ['sometimes', 'string'],
-                'email' => ['sometimes', 'email', 'unique:customers,email'],
-            ]);
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $validator->errors()->first(),
-                    'data' => ['errors' => $validator->errors()],
-                ], 422);
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Validation stack OK',
-                'data' => [
-                    'customer_count' => \App\Models\Customer::query()->count(),
-                ],
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'validate-ping failed',
-                'data' => [
-                    'exception' => $e::class,
-                    'detail' => $e->getMessage(),
-                ],
-            ], 500);
-        }
-    });
-
-    /** Deployment health: DB tables, JWT, PHP extensions (no secrets). */
-    Route::get('system-check', function () {
-        $checks = [
-            'database' => false,
-            'customers_table' => false,
-            'employees_table' => false,
-            'customer_rows' => null,
-            'jwt_secret_configured' => filled(config('jwt.secret')),
-            'openssl' => extension_loaded('openssl'),
-            'mbstring' => extension_loaded('mbstring'),
-            'storage_writable' => is_writable(storage_path('framework')),
-        ];
-
-        try {
-            \Illuminate\Support\Facades\DB::connection()->getPdo();
-            $checks['database'] = true;
-            $checks['customers_table'] = \Illuminate\Support\Facades\Schema::hasTable('customers');
-            $checks['employees_table'] = \Illuminate\Support\Facades\Schema::hasTable('employees');
-            if ($checks['customers_table']) {
-                $checks['customer_rows'] = (int) \App\Models\Customer::query()->count();
-            }
-        } catch (\Throwable) {
-            $checks['database'] = false;
-        }
-
-        $healthy = $checks['database']
-            && $checks['customers_table']
-            && $checks['jwt_secret_configured']
-            && $checks['openssl'];
-
-        return response()->json([
-            'success' => $healthy,
-            'message' => $healthy ? 'OK' : 'One or more checks failed.',
-            'data' => $checks,
-        ], $healthy ? 200 : 503);
-    });
-
     // Admin Management — role-split (never grant full admin to shipping/review/accounting alone)
-    Route::prefix('admin')->middleware(['auth:employee', 'restrict.warehouse_manager', 'restrict.publisher_manager', 'restrict.direct_sales'])->group(function () {
+    Route::prefix('admin')->middleware(['auth:employee', 'jwt.guard:employee', 'restrict.warehouse_manager', 'restrict.publisher_manager', 'restrict.direct_sales'])->group(function () {
         // Catalog: managers + publisher managers + warehouse managers (scoped by restrict middleware)
         Route::middleware('role:manager,publisher_manager,warehouse_manager')->group(function () {
             Route::post('upload-cover', UploadCoverController::class);
@@ -241,7 +170,7 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
     Route::prefix('employees')->group(function () {
         Route::post('login', [EmployeeAuthController::class, 'login'])->middleware('throttle:login');
 
-        Route::middleware(['auth:employee'])->group(function () {
+        Route::middleware(['auth:employee', 'jwt.guard:employee'])->group(function () {
             Route::post('logout', [EmployeeAuthController::class, 'logout']);
             Route::post('refresh', [EmployeeAuthController::class, 'refresh'])->middleware('throttle:30,1');
             Route::get('me', [EmployeeAuthController::class, 'me']);
@@ -260,7 +189,7 @@ Route::middleware('throttle:api')->prefix('v1')->group(function () {
         Route::post('register', [CustomerAuthController::class, 'register'])->middleware('throttle:30,1');
         Route::post('login', [CustomerAuthController::class, 'login'])->middleware('throttle:login');
 
-        Route::middleware(['auth:customer'])->group(function () {
+        Route::middleware(['auth:customer', 'jwt.guard:customer'])->group(function () {
             Route::post('logout', [CustomerAuthController::class, 'logout']);
             Route::post('refresh', [CustomerAuthController::class, 'refresh'])->middleware('throttle:30,1');
             Route::get('me', [CustomerAuthController::class, 'me']);

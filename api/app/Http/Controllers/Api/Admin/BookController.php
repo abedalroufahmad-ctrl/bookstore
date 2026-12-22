@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\BookUpdateRequest;
 use App\Http\Requests\Admin\BulkDeleteBooksRequest;
 use App\Infrastructure\Services\BookService;
 use App\Models\Publisher;
+use App\Models\Warehouse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -88,10 +89,6 @@ class BookController extends BaseApiController
             $data['publisher_id'] = $publisherId;
             $data['publisher_ids'] = [$publisherId];
         }
-        if ($priceError = $this->validateBookPrices($data)) {
-            return $priceError;
-        }
-
         $warehouseIds = array_values(array_unique(array_filter(array_map(
             'strval',
             (array) ($data['warehouse_ids'] ?? [($data['warehouse_id'] ?? null)])
@@ -104,6 +101,10 @@ class BookController extends BaseApiController
 
         if ($denied = $this->denyUnmanagedWarehouses($employee, $warehouseIds)) {
             return $denied;
+        }
+
+        if ($priceError = $this->validateBookPrices($data)) {
+            return $priceError;
         }
 
         $created = [];
@@ -241,6 +242,12 @@ class BookController extends BaseApiController
             }
         }
 
+        if (array_key_exists('warehouse_id', $data)) {
+            if ($denied = $this->denyUnmanagedWarehouses($employee, [(string) $data['warehouse_id']])) {
+                return $denied;
+            }
+        }
+
         $book = $this->bookService->update($id, $data);
 
         if (! $book) {
@@ -339,13 +346,9 @@ class BookController extends BaseApiController
                 $forbidden++;
                 continue;
             }
-            if ($employee && UserRole::isLimitedToAssignedWarehouses($employee->role)) {
-                $managed = $employee->getManagedWarehouseIds();
-                $bookWh = (string) ($existing->warehouse_id ?? '');
-                if ($bookWh === '' || ! in_array($bookWh, $managed, true)) {
-                    $forbidden++;
-                    continue;
-                }
+            if ($this->denyUnmanagedBookWarehouse($employee, $existing) !== null) {
+                $forbidden++;
+                continue;
             }
             $toDelete[] = $id;
         }
@@ -427,7 +430,25 @@ class BookController extends BaseApiController
      */
     private function denyUnmanagedWarehouses(?object $employee, array $warehouseIds): ?JsonResponse
     {
-        if (! $employee || ! UserRole::isLimitedToAssignedWarehouses($employee->role)) {
+        if (! $employee) {
+            return null;
+        }
+
+        if (UserRole::isPublisherScoped($employee->role)) {
+            if (! $employee->getManagedPublisherId()) {
+                return $this->errorResponse('Forbidden. You are not assigned to a publisher.', 403);
+            }
+            foreach ($warehouseIds as $warehouseId) {
+                $warehouse = $warehouseId === '' ? null : Warehouse::query()->find($warehouseId);
+                if (! $warehouse || ! $employee->managesPublisher((string) ($warehouse->publisher_id ?? ''))) {
+                    return $this->errorResponse('Forbidden. You can only access your publisher\'s warehouses.', 403);
+                }
+            }
+
+            return null;
+        }
+
+        if (! UserRole::isLimitedToAssignedWarehouses($employee->role)) {
             return null;
         }
         $managed = $employee->getManagedWarehouseIds();
@@ -442,13 +463,11 @@ class BookController extends BaseApiController
 
     private function denyUnmanagedBookWarehouse(?object $employee, object $book): ?JsonResponse
     {
-        if (! $employee || ! UserRole::isLimitedToAssignedWarehouses($employee->role)) {
+        if (! $employee) {
             return null;
         }
-        $managed = $employee->getManagedWarehouseIds();
-        $bookWh = (string) ($book->warehouse_id ?? '');
-        if ($bookWh === '' || ! in_array($bookWh, $managed, true)) {
-            return $this->errorResponse('Forbidden. You can only access your assigned warehouses.', 403);
+        if (UserRole::isPublisherScoped($employee->role) || UserRole::isLimitedToAssignedWarehouses($employee->role)) {
+            return $this->denyUnmanagedWarehouses($employee, [(string) ($book->warehouse_id ?? '')]);
         }
 
         return null;

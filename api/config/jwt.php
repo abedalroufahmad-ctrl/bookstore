@@ -21,8 +21,16 @@ return [
         'nbf',
         'sub',
         'jti',
+        'prv',
+        'guard',
     ],
-    'persistent_claims' => [],
+    // Refresh rebuilds the token from these claims. Keep the model lock and guard
+    // so a refreshed customer token cannot be accepted by the employee guard.
+    'persistent_claims' => [
+        'prv',
+        'guard',
+        'role',
+    ],
     'lock_subject' => true,
     'leeway' => (int) env('JWT_LEEWAY', 0),
     'blacklist_enabled' => filter_var(env('JWT_BLACKLIST_ENABLED', true), FILTER_VALIDATE_BOOLEAN),

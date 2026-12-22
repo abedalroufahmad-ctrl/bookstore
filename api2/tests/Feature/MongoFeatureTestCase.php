@@ -27,6 +27,7 @@ abstract class MongoFeatureTestCase extends TestCase
         'categories',
         'authors',
         'customers',
+        'advertisements',
     ];
 
     protected function setUp(): void

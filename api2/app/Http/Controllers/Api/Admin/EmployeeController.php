@@ -150,6 +150,9 @@ class EmployeeController extends BaseApiController
             $inMyWarehouse = $existingWid !== '' && in_array($existingWid, $managedIds, true);
 
             if ($inMyWarehouse) {
+                if (! in_array((string) $existing->role, UserRole::warehouseManagerStaffRoles(), true)) {
+                    return $this->errorResponse('Forbidden. Warehouse managers can only update shipping, accounting, or direct sales staff.', 403);
+                }
                 if ((isset($data['warehouse_id']) || isset($data['warehouse_ids'])) && ! $this->allWarehousesAreManaged($this->warehouseIdsFromPayload($data), $managedIds)) {
                     return $this->errorResponse('Forbidden. You cannot assign employees to a warehouse you do not manage.', 403);
                 }
@@ -179,6 +182,13 @@ class EmployeeController extends BaseApiController
             }
             if ($existing->role === UserRole::Manager->value) {
                 return $this->errorResponse('Forbidden. You cannot update global managers.', 403);
+            }
+            if (
+                $existing->role === UserRole::PublisherManager->value
+                && (string) $existing->getKey() !== (string) $currentEmployee->getKey()
+                && ! empty($data['password'])
+            ) {
+                return $this->errorResponse('Forbidden. You cannot change another publisher manager\'s password.', 403);
             }
             $forbidden = $this->assertPublisherManagerMayWrite($currentEmployee, $data, $existing);
             if ($forbidden !== null) {

@@ -16,10 +16,23 @@ function lines(language: string, ad: Advertisement) {
   return chosen.map((line) => line.trim()).filter(Boolean)
 }
 
-function destination(ad: Advertisement) {
-  const custom = (ad.link_url || '').trim()
-  if (custom) return custom
-  if (ad.kind === 'book' && ad.book_id) return `/books/${ad.book_id}`
+function safeDestination(raw: string): string {
+  const value = raw.trim()
+  if (value === '') return ''
+  if (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) return value
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+  } catch {
+    return ''
+  }
+  return ''
+}
+
+function destination(ad: Advertisement): string {
+  const custom = safeDestination(ad.link_url ?? '')
+  if (custom !== '') return custom
+  if (ad.kind === 'book' && ad.book_id != null && ad.book_id !== '') return `/books/${ad.book_id}`
   return ''
 }
 

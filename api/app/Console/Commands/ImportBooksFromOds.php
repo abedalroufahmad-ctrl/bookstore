@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Publisher;
 use App\Models\Warehouse;
 use App\Support\CatalogCache;
+use App\Support\DarfikrCoverUrl;
 use App\Support\PublicStorage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
@@ -471,6 +472,13 @@ class ImportBooksFromOds extends Command
 
     private function extractCoverFromPageSource(string $pageUrl): ?string
     {
+        $pageUrl = DarfikrCoverUrl::normalizeFetchUrl($pageUrl);
+        if ($pageUrl === null) {
+            $this->verbose('Cover: rejected page URL outside darfikr.com');
+
+            return null;
+        }
+
         try {
             $response = Http::timeout(15)
                 ->withOptions(['allow_redirects' => false])
@@ -535,6 +543,13 @@ class ImportBooksFromOds extends Command
 
     private function downloadAndStoreCover(string $imgUrl, string $isbn): array
     {
+        $imgUrl = DarfikrCoverUrl::normalizeFetchUrl($imgUrl);
+        if ($imgUrl === null) {
+            $this->verbose('Cover: rejected image URL outside darfikr.com');
+
+            return [null, null];
+        }
+
         try {
             $response = Http::timeout(15)
                 ->withOptions(['allow_redirects' => false])

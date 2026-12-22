@@ -26,6 +26,10 @@ class PayPalService
 
     public function mode(): string
     {
+        if (app()->environment('production')) {
+            return 'live';
+        }
+
         $mode = Setting::get('paypal_mode', config('paypal.mode', 'sandbox'));
 
         return in_array($mode, ['sandbox', 'live'], true)
